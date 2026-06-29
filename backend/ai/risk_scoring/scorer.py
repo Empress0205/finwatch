@@ -1,7 +1,21 @@
 from datetime import datetime, timedelta, timezone
-from app.db.connection import connect_db
+from app.db.connection import connect_db, IS_POSTGRES
 
 SEVERITY_PTS = {"critical": 3, "high": 2, "medium": 1}
+
+# SQL fragments that differ between PostgreSQL and SQLite
+if IS_POSTGRES:
+    _STALE     = "(collected_time::date - published_time::date) <= 30"
+    _7DAYS     = "NOW() - INTERVAL '7 days'"
+    _1DAY      = "NOW() - INTERVAL '1 day'"
+    _MONTH_FMT = "TO_CHAR(published_time::timestamp, 'YYYY-MM')"
+    _DAYS_AGO  = "GREATEST(0, EXTRACT(EPOCH FROM (NOW() - published_time::timestamp)) / 86400)"
+else:
+    _STALE     = "julianday(collected_time) - julianday(published_time) <= 30"
+    _7DAYS     = "datetime('now', '-7 days')"
+    _1DAY      = "datetime('now', '-1 day')"
+    _MONTH_FMT = "strftime('%Y-%m', published_time)"
+    _DAYS_AGO  = "MAX(0, CAST((julianday('now') - julianday(published_time)) AS REAL))"
 
 
 def _recency_factor(days_ago: float) -> float:
@@ -44,15 +58,15 @@ def _fetch_period_scores(cursor, date_from: str, date_to: str = None) -> dict:
     not when the pipeline scraped them. Articles with null published_time or
     published more than 30 days before collection are excluded as stale feed noise.
     """
-    where = """
+    where = f"""
         WHERE risk_category IS NOT NULL AND risk_category != ''
           AND published_time IS NOT NULL
-          AND published_time >= ?
-          AND julianday(collected_time) - julianday(published_time) <= 30
+          AND published_time >= %s
+          AND {_STALE}
     """
     params = [date_from]
     if date_to:
-        where += " AND published_time < ?"
+        where += " AND published_time < %s"
         params.append(date_to)
 
     cursor.execute(f"""
@@ -70,7 +84,7 @@ def _fetch_period_scores(cursor, date_from: str, date_to: str = None) -> dict:
     result = {}
     for row in cursor.fetchall():
         d = dict(zip(cols, row))
-        d["avg_confidence"] = round(d["avg_confidence"] or 0, 1)
+        d["avg_confidence"] = round(float(d["avg_confidence"] or 0), 1)
         d["score"] = _score_from_row(d)
         d["high_risk_count"] = d["critical_count"] + d["high_count"]
         result[d["name"]] = d
@@ -81,33 +95,24 @@ def _compute_composite_risk(cursor) -> tuple[int, str, int]:
     """
     Composite 0-100 score from the last 7 days.
     Returns (score, level, affected_category_count).
-
-    Denominator = all articles in the 7-day window × 3 (not just medium+ ones),
-    so a high volume of low-risk articles correctly dilutes the composite score —
-    consistent with how _score_from_row handles per-category denominators.
-
-    Breadth multiplier scales linearly: +6% per elevated category, capped at +30%
-    (same ceiling as before, but graduated rather than two hard steps).
     """
-    # Total article count drives the denominator so low-risk volume dilutes the score.
-    # Uses published_time so pipeline downtime doesn't artificially deflate the score.
-    cursor.execute("""
+    cursor.execute(f"""
         SELECT COUNT(*) FROM articles
         WHERE published_time IS NOT NULL
-          AND published_time >= datetime('now', '-7 days')
-          AND julianday(collected_time) - julianday(published_time) <= 30
+          AND published_time >= {_7DAYS}
+          AND {_STALE}
     """)
     total_count = cursor.fetchone()[0] or 0
     max_possible = max(total_count * 3, 1)
 
-    cursor.execute("""
+    cursor.execute(f"""
         SELECT severity_level, confidence_score,
-               MAX(0, CAST((julianday('now') - julianday(published_time)) AS REAL)) AS days_ago,
+               {_DAYS_AGO} AS days_ago,
                risk_category
         FROM articles
         WHERE published_time IS NOT NULL
-          AND published_time >= datetime('now', '-7 days')
-          AND julianday(collected_time) - julianday(published_time) <= 30
+          AND published_time >= {_7DAYS}
+          AND {_STALE}
           AND severity_level IN ('critical', 'high', 'medium')
     """)
     rows = cursor.fetchall()
@@ -116,7 +121,7 @@ def _compute_composite_risk(cursor) -> tuple[int, str, int]:
     elevated_categories: set = set()
 
     for severity, confidence, days_ago, category in rows:
-        raw += SEVERITY_PTS.get(severity, 0) * _recency_factor(days_ago) * _conf_weight(confidence or 0)
+        raw += SEVERITY_PTS.get(severity, 0) * _recency_factor(float(days_ago or 0)) * _conf_weight(confidence or 0)
         if severity in ("critical", "high"):
             elevated_categories.add(category)
 
@@ -163,7 +168,7 @@ def api_get_risk_scores() -> dict:
         cols = ["name", "article_count", "avg_confidence", "critical_count", "high_count", "medium_count"]
         for row in cursor.fetchall():
             d = dict(zip(cols, row))
-            d["avg_confidence"] = round(d["avg_confidence"] or 0, 1)
+            d["avg_confidence"] = round(float(d["avg_confidence"] or 0), 1)
             d["score"] = _score_from_row(d)
             d["high_risk_count"] = d["critical_count"] + d["high_count"]
             current[d["name"]] = d
@@ -198,9 +203,9 @@ def api_get_dashboard_stats() -> dict:
     )
     high_risk_count = cursor.fetchone()[0]
 
-    cursor.execute("""
+    cursor.execute(f"""
         SELECT COUNT(*) FROM articles
-        WHERE published_time IS NOT NULL AND published_time >= datetime('now', '-1 day')
+        WHERE published_time IS NOT NULL AND published_time >= {_1DAY}
     """)
     last_24h = cursor.fetchone()[0]
 
@@ -217,26 +222,26 @@ def api_get_dashboard_stats() -> dict:
     top_row = cursor.fetchone()
     top_risk = top_row[0] if top_row else "N/A"
 
-    cursor.execute("""
-        SELECT strftime('%Y-%m', published_time) AS month,
+    cursor.execute(f"""
+        SELECT {_MONTH_FMT} AS month,
                SUM(CASE WHEN severity_level = 'critical'        THEN 1 ELSE 0 END) AS critical,
                SUM(CASE WHEN severity_level = 'high'            THEN 1 ELSE 0 END) AS high,
                SUM(CASE WHEN severity_level = 'medium'          THEN 1 ELSE 0 END) AS medium,
                SUM(CASE WHEN severity_level IN ('low','info')   THEN 1 ELSE 0 END) AS low,
                COUNT(*) AS total
         FROM articles
-        WHERE published_time IS NOT NULL AND strftime('%Y-%m', published_time) IS NOT NULL
+        WHERE published_time IS NOT NULL
         GROUP BY month ORDER BY month DESC LIMIT 12
     """)
     trend_rows = cursor.fetchall()
 
-    cursor.execute("""
-        SELECT strftime('%Y-%m', published_time) AS month,
+    cursor.execute(f"""
+        SELECT {_MONTH_FMT} AS month,
                SUM(CASE WHEN sentiment = 'positive' THEN 1 ELSE 0 END) AS positive,
                SUM(CASE WHEN sentiment = 'neutral'  THEN 1 ELSE 0 END) AS neutral,
                SUM(CASE WHEN sentiment = 'negative' THEN 1 ELSE 0 END) AS negative
         FROM articles
-        WHERE published_time IS NOT NULL AND strftime('%Y-%m', published_time) IS NOT NULL
+        WHERE published_time IS NOT NULL
         GROUP BY month ORDER BY month DESC LIMIT 12
     """)
     sentiment_rows = cursor.fetchall()
