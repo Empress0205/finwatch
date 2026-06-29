@@ -93,7 +93,11 @@ jobs:
             docker compose -f docker-compose.prod.yml pull
 
             # Recreate containers that changed; leave unchanged ones running
-            docker compose -f docker-compose.prod.yml up -d --remove-orphans
+            docker compose -f docker-compose.prod.yml up -d --remove-orphans || {
+              echo "=== Deployment failed — API logs ==="
+              docker logs finwatch-api --tail 50
+              exit 1
+            }
 
             # Remove dangling images to free disk space
             docker image prune -f

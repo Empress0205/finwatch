@@ -5,9 +5,19 @@ IS_POSTGRES = bool(DATABASE_URL)
 
 if IS_POSTGRES:
     import psycopg2
+    from urllib.parse import urlparse
+
+    # Parse URL with Python (avoids libpq URL-parsing quirks on ARM)
+    _u = urlparse(DATABASE_URL)
 
     def connect_db():
-        return psycopg2.connect(DATABASE_URL)
+        return psycopg2.connect(
+            host=_u.hostname,
+            port=_u.port or 5432,
+            dbname=(_u.path or "/finwatch").lstrip("/"),
+            user=_u.username,
+            password=_u.password or "",
+        )
 
 else:
     import sqlite3
