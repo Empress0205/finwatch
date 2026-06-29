@@ -1,0 +1,269 @@
+function getApiBase(): string {
+  const envUrl = import.meta.env.VITE_API_URL;
+  if (envUrl) return envUrl;
+  // SSR (no window) or dev: default to port 8000 on the same host
+  if (typeof window !== "undefined") {
+    return `${window.location.protocol}//${window.location.hostname}:8000`;
+  }
+  return "http://localhost:8000";
+}
+
+const API_BASE = getApiBase();
+
+export interface ApiArticle {
+  id: number;
+  title: string;
+  link: string;
+  source: string;
+  published_time: string;
+  collected_time: string;
+  summary: string;
+  severity_level: "critical" | "high" | "medium" | "low" | "info";
+  risk_category: string;
+  confidence_score: number;
+  tags: string[];
+  tanzania_relevance: number;
+  africa_relevance: number;
+  transmission_channel: string;
+  content?: string;
+  reviewed?: boolean | number;
+  sentiment?: "positive" | "neutral" | "negative";
+}
+
+export type ReportScope      = "east_africa" | "africa" | "global";
+export type ReportPeriodType = "daily" | "weekly" | "monthly";
+
+export interface ArticlesResponse {
+  articles: ApiArticle[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface AlertsResponse {
+  alerts: ApiArticle[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface RiskScore {
+  name: string;
+  article_count: number;
+  avg_confidence: number;
+  high_risk_count: number;
+  score: number;
+  delta: number | null;
+  prev_score: number | null;
+}
+
+export interface RiskScoresResponse {
+  risk_scores: RiskScore[];
+}
+
+export interface DashboardStats {
+  total_articles: number;
+  critical_count: number;
+  high_risk_count: number;
+  last_24h_count: number;
+  summarized_count: number;
+  top_risk_category: string;
+  risk_trend: Array<{
+    month: string;
+    critical: number;
+    high: number;
+    medium: number;
+    low: number;
+    total: number;
+  }>;
+  sentiment_trend: Array<{
+    month: string;
+    positive: number;
+    neutral: number;
+    negative: number;
+  }>;
+  composite_score: number;
+  composite_level: "NORMAL" | "ELEVATED" | "HIGH" | "CRITICAL";
+  affected_categories: number;
+}
+
+export interface LiveNewsResponse {
+  items: ApiArticle[];
+}
+
+export interface ReportSummary {
+  id: number;
+  title: string;
+  report_type: ReportPeriodType;
+  report_scope: ReportScope;
+  date_covered: string;
+  generated_at: string;
+  article_count: number;
+  pdf_path: string | null;
+  docx_path: string | null;
+}
+
+export interface ReportDetail extends ReportSummary {
+  executive_summary: string;
+  recommendations: string;
+  predictions: string;
+  stats_json: {
+    total: number;
+    severity_counts: Record<string, number>;
+    category_counts: Record<string, number>;
+    top_categories: { name: string; count: number }[];
+    avg_confidence: number;
+    sources: string[];
+    top_alerts?: Array<{
+      title: string;
+      severity_level: string;
+      risk_category: string;
+      source: string;
+      summary: string;
+      tanzania_relevance: number;
+      transmission_channel: string;
+    }>;
+  } | null;
+  pdf_path: string | null;
+  docx_path: string | null;
+}
+
+export interface ReportsResponse {
+  reports: ReportSummary[];
+  total: number;
+}
+
+export interface AlertsCounts {
+  pending: number;
+  reviewed: number;
+  all: number;
+}
+
+export interface FeedConfig {
+  id: number;
+  url: string;
+  label: string;
+  group: string;
+  enabled: boolean;
+}
+
+export interface FeedsResponse {
+  feeds: FeedConfig[];
+}
+
+export interface ArticlesParams {
+  severity?: string;
+  category?: string;
+  date_from?: string;
+  date_to?: string;
+  search?: string;
+  limit?: number;
+  offset?: number;
+  tanzania_relevance_min?: number;
+  published_after?: string;
+}
+
+async function get<T>(path: string, params?: Record<string, string | number>): Promise<T> {
+  const url = new URL(`${API_BASE}${path}`);
+  if (params) {
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== "") {
+        url.searchParams.set(k, String(v));
+      }
+    });
+  }
+  const res = await fetch(url.toString());
+  if (!res.ok) {
+    throw new Error(`API ${res.status}: ${path}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  health: () => get<{ status: string }>("/health"),
+
+  getArticles: (params?: ArticlesParams) =>
+    get<ArticlesResponse>("/articles", params as Record<string, string | number>),
+
+  getArticle: (id: number) =>
+    get<ApiArticle>(`/articles/${id}`),
+
+  getAlerts: (limit = 20, offset = 0, search = "", reviewed?: number) =>
+    get<AlertsResponse>("/alerts", {
+      limit,
+      offset,
+      ...(search ? { search } : {}),
+      ...(reviewed !== undefined ? { reviewed } : {}),
+    }),
+
+  getAlertsCounts: () =>
+    get<AlertsCounts>("/alerts/counts"),
+
+  getRiskScores: () =>
+    get<RiskScoresResponse>("/risk-scores"),
+
+  getDashboardStats: () =>
+    get<DashboardStats>("/dashboard/stats"),
+
+  getLiveNews: (limit = 10) =>
+    get<LiveNewsResponse>("/news/live", { limit }),
+
+  getReports: (limit = 20, offset = 0, scope?: ReportScope, periodType?: ReportPeriodType) =>
+    get<ReportsResponse>("/reports", {
+      limit,
+      offset,
+      ...(scope      ? { scope }            : {}),
+      ...(periodType ? { period_type: periodType } : {}),
+    }),
+
+  getReport: (id: number) =>
+    get<ReportDetail>(`/reports/${id}`),
+
+  markReviewed: (id: number) =>
+    fetch(`${API_BASE}/alerts/${id}/review`, { method: "PATCH" }).then((r) => {
+      if (!r.ok) throw new Error(`PATCH /alerts/${id}/review failed`);
+      return r.json();
+    }),
+
+  triggerReport: (scope: ReportScope = "east_africa", periodType: ReportPeriodType = "daily") =>
+    fetch(`${API_BASE}/reports/generate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ scope, period_type: periodType }),
+    }).then((r) => r.json()),
+
+  reportPdfUrl:  (id: number) => `${API_BASE}/reports/${id}/pdf`,
+  reportDocxUrl: (id: number) => `${API_BASE}/reports/${id}/docx`,
+
+  getFeeds: () => get<FeedsResponse>("/feeds"),
+
+  toggleFeed: (id: number) =>
+    fetch(`${API_BASE}/feeds/${id}/toggle`, { method: "PATCH" }).then((r) => {
+      if (!r.ok) throw new Error(`PATCH /feeds/${id}/toggle failed`);
+      return r.json() as Promise<FeedConfig>;
+    }),
+};
+
+/** Format a DB datetime string as a human-readable relative time. */
+export function relativeTime(dateStr: string): string {
+  if (!dateStr) return "";
+  const d = new Date(dateStr.replace(" ", "T"));
+  if (isNaN(d.getTime())) return dateStr;
+  const diffMs = Date.now() - d.getTime();
+  const diffMin = Math.floor(diffMs / 60_000);
+  if (diffMin < 1) return "just now";
+  if (diffMin < 60) return `${diffMin} min ago`;
+  const diffH = Math.floor(diffMin / 60);
+  if (diffH < 24) return `${diffH}h ago`;
+  const diffD = Math.floor(diffH / 24);
+  return `${diffD}d ago`;
+}
+
+/** Map severity_level to the border color CSS variable name. */
+export const SEVERITY_BORDER: Record<string, string> = {
+  critical: "var(--color-risk-critical)",
+  high: "var(--color-risk-high)",
+  medium: "var(--color-risk-medium)",
+  low: "var(--color-risk-low)",
+  info: "var(--color-risk-info, #6b7280)",
+};

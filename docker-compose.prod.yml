@@ -1,0 +1,131 @@
+services:
+
+  # ── PostgreSQL Database ───────────────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: finwatch-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: finwatch
+      POSTGRES_USER: finwatch
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks:
+      - finwatch
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finwatch -d finwatch"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ── FastAPI REST API (internal — reached via Nginx at /api/) ─────────────────
+  api:
+    image: empress0205/finwatch-backend:latest
+    pull_policy: always
+    container_name: finwatch-api
+    restart: unless-stopped
+    environment:
+      GROQ_API_KEY: ${GROQ_API_KEY}
+      DATABASE_URL: postgresql://finwatch:${POSTGRES_PASSWORD}@postgres:5432/finwatch
+    volumes:
+      - reports_data:/app/backend/generated_reports
+      - logs_data:/app/backend/logs
+    networks:
+      - finwatch
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
+  # ── RSS News Collector & Report Scheduler ─────────────────────────────────────
+  scheduler:
+    image: empress0205/finwatch-backend:latest
+    pull_policy: always
+    container_name: finwatch-scheduler
+    restart: unless-stopped
+    command: python -m collectors.scheduler.main
+    environment:
+      GROQ_API_KEY: ${GROQ_API_KEY}
+      DATABASE_URL: postgresql://finwatch:${POSTGRES_PASSWORD}@postgres:5432/finwatch
+    volumes:
+      - reports_data:/app/backend/generated_reports
+      - logs_data:/app/backend/logs
+    networks:
+      - finwatch
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # ── AI Summarization Processor ────────────────────────────────────────────────
+  processor:
+    image: empress0205/finwatch-backend:latest
+    pull_policy: always
+    container_name: finwatch-processor
+    restart: unless-stopped
+    command: python -m ai.summarization.pipeline
+    environment:
+      GROQ_API_KEY: ${GROQ_API_KEY}
+      DATABASE_URL: postgresql://finwatch:${POSTGRES_PASSWORD}@postgres:5432/finwatch
+    volumes:
+      - logs_data:/app/backend/logs
+    networks:
+      - finwatch
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # ── React/TanStack Frontend (internal — reached via Nginx at /) ───────────────
+  frontend:
+    image: empress0205/finwatch-frontend:latest
+    pull_policy: always
+    container_name: finwatch-frontend
+    restart: unless-stopped
+    environment:
+      VITE_API_URL: ${VITE_API_URL}
+    networks:
+      - finwatch
+    depends_on:
+      - api
+
+  # ── Nginx Reverse Proxy (sole public-facing entry point) ─────────────────────
+  nginx:
+    image: nginx:alpine
+    container_name: finwatch-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/certbot/conf:/etc/letsencrypt:ro
+      - ./nginx/certbot/www:/var/www/certbot:ro
+    networks:
+      - finwatch
+    depends_on:
+      - api
+      - frontend
+
+  # ── Certbot (auto-renews SSL cert every 12 hours) ────────────────────────────
+  certbot:
+    image: certbot/certbot
+    container_name: finwatch-certbot
+    volumes:
+      - ./nginx/certbot/conf:/etc/letsencrypt
+      - ./nginx/certbot/www:/var/www/certbot
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew --webroot --webroot-path=/var/www/certbot --quiet; sleep 12h & wait $${!}; done;'"
+
+volumes:
+  pg_data:
+  reports_data:
+  logs_data:
+
+networks:
+  finwatch:
+    driver: bridge

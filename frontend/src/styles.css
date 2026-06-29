@@ -1,0 +1,198 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: 1px;
+  --radius-md: 2px;
+  --radius-lg: 3px;
+  --radius-xl: 4px;
+  --radius-2xl: 6px;
+  --radius-3xl: 8px;
+  --radius-4xl: 10px;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ring-offset-background: var(--background);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-severity-critical: var(--severity-critical);
+  --color-severity-high: var(--severity-high);
+  --color-severity-medium: var(--severity-medium);
+  --color-severity-low: var(--severity-low);
+  --color-severity-positive: var(--severity-positive);
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "IBM Plex Mono", monospace;
+}
+
+:root {
+  --radius: 0.125rem;
+
+  /* Light mode — neutral grey page, white cards, strong contrast text */
+  --background:           #f0f1f3;   /* neutral grey — page surface        */
+  --foreground:           #111827;   /* near-black — high contrast text    */
+  --card:                 #ffffff;   /* white cards float above grey bg    */
+  --card-foreground:      #111827;
+  --popover:              #ffffff;
+  --popover-foreground:   #111827;
+  --primary:              #c9a227;   /* BoT brand gold                     */
+  --primary-foreground:   #111827;
+  --secondary:            #e5e7ea;
+  --secondary-foreground: #111827;
+  --muted:                #e5e7ea;
+  --muted-foreground:     #4b5563;   /* dark enough to read on white       */
+  --accent:               #e5e7ea;
+  --accent-foreground:    #111827;
+  --destructive:          #ef4444;
+  --destructive-foreground: #ffffff;
+  --border:               #d1d5db;
+  --input:                #d1d5db;
+  --ring:                 #c9a227;
+
+  /* Severity */
+  --severity-critical: #ef4444;
+  --severity-high:     #f97316;
+  --severity-medium:   #eab308;
+  --severity-low:      #22c55e;
+  --severity-positive: #22c55e;
+  --severity-info:     #94a3b8;
+
+  --chart-1: #c9a227;
+  --chart-2: #22c55e;
+  --chart-3: #94a3b8;
+  --chart-4: #eab308;
+  --chart-5: #ef4444;
+
+  /* Sidebar — slightly darker grey than page, creates clear separation */
+  --sidebar:                      #e4e6e9;
+  --sidebar-foreground:           #374151;
+  --sidebar-primary:              #c9a227;
+  --sidebar-primary-foreground:   #111827;
+  --sidebar-accent:               #d8dadd;
+  --sidebar-accent-foreground:    #111827;
+  --sidebar-border:               #cacdd2;
+  --sidebar-ring:                 #c9a227;
+}
+
+.dark {
+  /* Midnight navy — clear depth between surface layers */
+  --background: #0f1219;         /* deepest base — page canvas            */
+  --foreground: #e2e6f0;         /* near-white with subtle blue cast      */
+  --card: #171c2a;               /* cards clearly lift above background   */
+  --card-foreground: #e2e6f0;
+  --popover: #171c2a;
+  --popover-foreground: #e2e6f0;
+  --primary: #c9a227;            /* BoT brand gold                        */
+  --primary-foreground: #0f1219;
+  --secondary: #1e2336;          /* interactive surfaces — clear step up  */
+  --secondary-foreground: #e2e6f0;
+  --muted: #1e2336;
+  --muted-foreground: #8892a4;   /* blue-shifted readable grey            */
+  --accent: #1e2336;
+  --accent-foreground: #e2e6f0;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #2a3148;             /* blue-tinted border, more visible      */
+  --input: #2a3148;
+  --ring: #c9a227;
+
+  /* Risk severity */
+  --severity-critical: #ef4444;
+  --severity-high:     #f97316;
+  --severity-medium:   #eab308;
+  --severity-low:      #22c55e;
+  --severity-positive: #22c55e;
+  --severity-info:     #94a3b8;
+
+  --chart-1: #c9a227;
+  --chart-2: #22c55e;
+  --chart-3: #94a3b8;
+  --chart-4: #eab308;
+  --chart-5: #ef4444;
+
+  /* Sidebar — slightly darker than bg, creates clear panel separation   */
+  --sidebar: #0c1018;
+  --sidebar-foreground: #8892a4;
+  --sidebar-primary: #c9a227;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #171c2a;
+  --sidebar-accent-foreground: #e2e6f0;
+  --sidebar-border: #1e2336;
+  --sidebar-ring: #c9a227;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    letter-spacing: -0.01em;
+  }
+
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 1px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--color-muted-foreground); }
+
+  ::selection {
+    background-color: var(--color-primary);
+    color: var(--color-primary-foreground);
+  }
+}
+
+/* Status pulse */
+@keyframes status-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+.status-pulse { animation: status-pulse 2.2s ease-in-out infinite; }
+
+/* Data blink */
+@keyframes data-blink {
+  0%, 92%, 100% { opacity: 1; }
+  96% { opacity: 0; }
+}
+.data-blink { animation: data-blink 4s ease-in-out infinite; }
+
+/* Tabular mono */
+.font-data {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,267 @@
+import json
+from app.db.connection import connect_db, IS_POSTGRES
+
+API_COLS = [
+    "id", "title", "link", "source", "published_time", "collected_time",
+    "summary", "severity_level", "risk_category", "confidence_score",
+    "tags", "tanzania_relevance", "africa_relevance", "transmission_channel", "reviewed", "sentiment",
+]
+
+
+def _row_to_dict(row, cols):
+    d = dict(zip(cols, row))
+    try:
+        d["tags"] = json.loads(d["tags"]) if d.get("tags") else []
+    except Exception:
+        d["tags"] = []
+    return d
+
+
+def save_article(title, link, source, published_time, collected_time):
+    conn = connect_db()
+    cursor = conn.cursor()
+    if IS_POSTGRES:
+        cursor.execute("""
+            INSERT INTO articles (title, link, source, published_time, collected_time)
+            VALUES (%s, %s, %s, %s, %s)
+            ON CONFLICT (link) DO NOTHING
+        """, (title, link, source, published_time, collected_time))
+    else:
+        cursor.execute("""
+            INSERT OR IGNORE INTO articles (title, link, source, published_time, collected_time)
+            VALUES (%s, %s, %s, %s, %s)
+        """, (title, link, source, published_time, collected_time))
+    conn.commit()
+    if cursor.rowcount > 0:
+        print("Saved:", title)
+    else:
+        print("Duplicate skipped:", title)
+    conn.close()
+
+
+def get_unsummarized_articles(limit=10):
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT id, title, link FROM articles WHERE summary IS NULL LIMIT %s",
+        (limit,)
+    )
+    results = cursor.fetchall()
+    conn.close()
+    return results
+
+
+def update_article_summary(article_id, content, summary, severity_level=None,
+                           risk_category=None, confidence_score=None,
+                           tags=None, tanzania_relevance=None, africa_relevance=None,
+                           transmission_channel=None, sentiment=None):
+    conn = connect_db()
+    cursor = conn.cursor()
+    tags_json = json.dumps(tags) if isinstance(tags, list) else (tags or "[]")
+    cursor.execute("""
+        UPDATE articles
+        SET content = %s,
+            summary = %s,
+            severity_level        = COALESCE(%s, severity_level),
+            risk_category         = COALESCE(%s, risk_category),
+            confidence_score      = COALESCE(%s, confidence_score),
+            tags                  = COALESCE(%s, tags),
+            tanzania_relevance    = COALESCE(%s, tanzania_relevance),
+            africa_relevance      = COALESCE(%s, africa_relevance),
+            transmission_channel  = COALESCE(%s, transmission_channel),
+            sentiment             = COALESCE(%s, sentiment)
+        WHERE id = %s
+    """, (content, summary, severity_level, risk_category, confidence_score,
+          tags_json, tanzania_relevance, africa_relevance, transmission_channel, sentiment, article_id))
+    conn.commit()
+    conn.close()
+
+
+def get_articles(limit=50):
+    """Simple fetch for CLI utilities."""
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT id, title, source, published_time, collected_time, summary
+        FROM articles ORDER BY collected_time DESC LIMIT %s
+    """, (limit,))
+    results = cursor.fetchall()
+    conn.close()
+    return results
+
+
+def get_articles_for_period(date_from: str, date_to: str, scope: str = "east_africa") -> list:
+    conn = connect_db()
+    cursor = conn.cursor()
+
+    scope_filter = ""
+    if scope == "east_africa":
+        scope_filter = "AND tanzania_relevance >= 60"
+    elif scope == "africa":
+        scope_filter = "AND (africa_relevance >= 40 OR tanzania_relevance >= 60)"
+
+    # Date-diff expression differs between SQLite and PostgreSQL
+    if IS_POSTGRES:
+        date_diff = "(collected_time::date - published_time::date) <= 30"
+    else:
+        date_diff = "julianday(collected_time) - julianday(published_time) <= 30"
+
+    cursor.execute(f"""
+        SELECT id, title, link, source, collected_time, summary,
+               severity_level, risk_category, confidence_score,
+               tags, tanzania_relevance, africa_relevance, transmission_channel
+        FROM articles
+        WHERE published_time >= %s AND published_time <= %s
+          AND published_time IS NOT NULL
+          AND {date_diff}
+          AND summary IS NOT NULL AND summary != ''
+          {scope_filter}
+        ORDER BY
+            CASE severity_level
+                WHEN 'critical' THEN 1 WHEN 'high' THEN 2
+                WHEN 'medium'   THEN 3 WHEN 'low'  THEN 4 ELSE 5
+            END,
+            tanzania_relevance DESC
+    """, (date_from, date_to))
+    cols = ["id", "title", "link", "source", "collected_time", "summary",
+            "severity_level", "risk_category", "confidence_score",
+            "tags", "tanzania_relevance", "africa_relevance", "transmission_channel"]
+    result = []
+    for row in cursor.fetchall():
+        d = dict(zip(cols, row))
+        try:
+            d["tags"] = json.loads(d["tags"] or "[]")
+        except Exception:
+            d["tags"] = []
+        result.append(d)
+    conn.close()
+    return result
+
+
+def api_get_articles(severity=None, category=None, date_from=None,
+                     date_to=None, limit=20, offset=0, search=None,
+                     tanzania_relevance_min=None, published_after=None):
+    conn = connect_db()
+    cursor = conn.cursor()
+
+    query = f"SELECT {', '.join(API_COLS)} FROM articles WHERE 1=1"
+    params = []
+
+    if severity:
+        query += " AND severity_level = %s"
+        params.append(severity)
+    if category:
+        query += " AND risk_category = %s"
+        params.append(category)
+    if date_from:
+        query += " AND published_time IS NOT NULL AND published_time >= %s"
+        params.append(date_from)
+    if date_to:
+        query += " AND published_time IS NOT NULL AND published_time <= %s"
+        params.append(date_to)
+    if search:
+        query += " AND (title LIKE %s OR summary LIKE %s)"
+        params.extend([f"%{search}%", f"%{search}%"])
+    if tanzania_relevance_min is not None:
+        query += " AND tanzania_relevance >= %s"
+        params.append(tanzania_relevance_min)
+    if published_after is not None:
+        query += " AND published_time >= %s"
+        params.append(published_after)
+
+    count_query = query.replace(f"SELECT {', '.join(API_COLS)}", "SELECT COUNT(*)")
+    cursor.execute(count_query, params)
+    total = cursor.fetchone()[0]
+
+    query += " ORDER BY published_time DESC LIMIT %s OFFSET %s"
+    params.extend([limit, offset])
+    cursor.execute(query, params)
+    rows = cursor.fetchall()
+    conn.close()
+
+    return {
+        "articles": [_row_to_dict(r, API_COLS) for r in rows],
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+def api_get_article_by_id(article_id: int):
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        f"SELECT {', '.join(API_COLS)}, content FROM articles WHERE id = %s",
+        (article_id,)
+    )
+    row = cursor.fetchone()
+    conn.close()
+    return _row_to_dict(row, API_COLS + ["content"]) if row else None
+
+
+def api_get_alerts(limit=20, offset=0, search=None, reviewed=None):
+    conn = connect_db()
+    cursor = conn.cursor()
+    where = "WHERE severity_level IN ('critical', 'high')"
+    params: list = []
+    if reviewed is not None:
+        where += " AND reviewed = %s"
+        params.append(reviewed)
+    if search:
+        where += " AND (title LIKE %s OR summary LIKE %s)"
+        params.extend([f"%{search}%", f"%{search}%"])
+
+    cursor.execute(f"SELECT COUNT(*) FROM articles {where}", params)
+    total = cursor.fetchone()[0]
+    cursor.execute(f"""
+        SELECT {', '.join(API_COLS)} FROM articles {where}
+        ORDER BY reviewed ASC,
+                 CASE severity_level WHEN 'critical' THEN 1 ELSE 2 END,
+                 collected_time DESC
+        LIMIT %s OFFSET %s
+    """, params + [limit, offset])
+    rows = cursor.fetchall()
+    conn.close()
+    return {"alerts": [_row_to_dict(r, API_COLS) for r in rows],
+            "total": total, "limit": limit, "offset": offset}
+
+
+def api_get_alerts_counts():
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT COUNT(*) FROM articles WHERE severity_level IN ('critical','high') AND reviewed = 0"
+    )
+    pending = cursor.fetchone()[0]
+    cursor.execute(
+        "SELECT COUNT(*) FROM articles WHERE severity_level IN ('critical','high') AND reviewed = 1"
+    )
+    reviewed = cursor.fetchone()[0]
+    conn.close()
+    return {"pending": pending, "reviewed": reviewed, "all": pending + reviewed}
+
+
+def mark_article_reviewed(article_id: int) -> bool:
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        "UPDATE articles SET reviewed = 1 WHERE id = %s AND severity_level IN ('critical', 'high')",
+        (article_id,)
+    )
+    updated = cursor.rowcount > 0
+    conn.commit()
+    conn.close()
+    return updated
+
+
+def api_get_live_news(limit=10):
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute(f"""
+        SELECT {', '.join(API_COLS)} FROM articles
+        WHERE summary IS NOT NULL
+        ORDER BY collected_time DESC LIMIT %s
+    """, (limit,))
+    rows = cursor.fetchall()
+    conn.close()
+    return {"items": [_row_to_dict(r, API_COLS) for r in rows]}
