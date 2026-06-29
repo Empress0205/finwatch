@@ -26,7 +26,8 @@ export default defineConfig({
     server: { entry: "server" },
   },
   server: {
-    host: "0.0.0.0",  // listen on all interfaces so phone can reach the dev server
-    port: 3000,
+    host: "0.0.0.0",
+    port: 8080,
+    allowedHosts: true,  // allow all hosts — safe since Nginx is the public entry point
   },
 });

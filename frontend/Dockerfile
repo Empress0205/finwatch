@@ -11,7 +11,7 @@ COPY . .
 # Vite's dev server reads it at runtime (no build-time baking needed here).
 ENV VITE_API_URL=http://localhost:8000
 
-EXPOSE 3000
+EXPOSE 8080
 
 # NOTE: This project targets Cloudflare Workers (see @cloudflare/vite-plugin).
 # The Vite dev server (backed by Miniflare) is the correct way to run it
