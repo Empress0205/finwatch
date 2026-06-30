@@ -34,38 +34,46 @@ GROQ_URL    = "https://api.groq.com/openai/v1/chat/completions"
 
 # RSS feeds to monitor
 FEEDS = [
-    # --- Global wire services ---
+    # --- Global wire services (direct feeds) ---
     "https://feeds.bbci.co.uk/news/business/rss.xml",
+    "https://feeds.bbci.co.uk/news/world/africa/rss.xml",
     "https://rss.nytimes.com/services/xml/rss/nyt/Economy.xml",
-    "https://news.google.com/rss/search?q=site:reuters.com+business&hl=en-US&gl=US&ceid=US:en",
-    "https://news.google.com/rss/search?q=site:reuters.com+economy&hl=en-US&gl=US&ceid=US:en",
-    "https://news.google.com/rss/search?q=site:reuters.com+markets&hl=en-US&gl=US&ceid=US:en",
-    # --- Multilateral institutions ---
-    "https://news.google.com/rss/search?q=site:worldbank.org+economy&hl=en-US&gl=US&ceid=US:en",
-    "https://news.google.com/rss/search?q=site:worldbank.org+inflation&hl=en-US&gl=US&ceid=US:en",
-    "https://news.google.com/rss/search?q=site:imf.org+inflation&hl=en-US&gl=US&ceid=US:en",
-    "https://news.google.com/rss/search?q=site:imf.org+Tanzania&hl=en-US&gl=US&ceid=US:en",
-    "https://news.google.com/rss/search?q=site:afdb.org+trade&hl=en-US&gl=US&ceid=US:en",
-    "https://news.google.com/rss/search?q=site:afdb.org+economy&hl=en-US&gl=US&ceid=US:en",
-    # --- Tanzania local sources ---
-    "https://news.google.com/rss/search?q=site:thecitizen.co.tz+economy&hl=en-US&gl=US&ceid=US:en",
-    "https://news.google.com/rss/search?q=site:thecitizen.co.tz+bank&hl=en-US&gl=US&ceid=US:en",
-    "https://news.google.com/rss/search?q=site:dailynews.co.tz+economy&hl=en-US&gl=US&ceid=US:en",
-    "https://news.google.com/rss/search?q=site:ippmedia.com+economy&hl=en-US&gl=US&ceid=US:en",
-    # --- East Africa regional ---
-    "https://news.google.com/rss/search?q=site:theeastafrican.co.ke+economy&hl=en-US&gl=US&ceid=US:en",
-    "https://news.google.com/rss/search?q=site:theeastafrican.co.ke+banking&hl=en-US&gl=US&ceid=US:en",
-    "https://news.google.com/rss/search?q=site:businessdailyafrica.com+economy&hl=en-US&gl=US&ceid=US:en",
-    "https://news.google.com/rss/search?q=site:nation.africa+economy&hl=en-US&gl=US&ceid=US:en",
-    # --- Targeted Tanzania searches ---
+    # Reuters removed public RSS — Google News gives titles at minimum
+    "https://news.google.com/rss/search?q=site:reuters.com+africa+economy&hl=en-US&gl=US&ceid=US:en",
+    "https://news.google.com/rss/search?q=site:reuters.com+Tanzania&hl=en-US&gl=US&ceid=US:en",
+
+    # --- Multilateral institutions (direct feeds) ---
+    "https://www.imf.org/en/News/rss",
+    "https://www.imf.org/en/Blogs/rss",
+    "https://feeds.worldbank.org/worldbank/all",
+    "https://www.afdb.org/en/rss/news",
+
+    # --- AllAfrica (open aggregator — real article content) ---
+    "https://allafrica.com/tools/headlines/rdf/tanzania/headlines.rdf",
+    "https://allafrica.com/tools/headlines/rdf/eastafrica/headlines.rdf",
+    "https://allafrica.com/tools/headlines/rdf/economy/headlines.rdf",
+
+    # --- Tanzania local sources (direct feeds) ---
+    "https://www.thecitizen.co.tz/tanzania/rss.xml",
+    "https://dailynews.co.tz/rss/",
+    "https://ippmedia.com/rss.xml",
+
+    # --- East Africa regional (direct feeds) ---
+    "https://www.theeastafrican.co.ke/tea/rss",
+    "https://businessdailyafrica.com/rss",
+    "https://nation.africa/rss",
+
+    # --- Targeted Tanzania searches (Google News — pulls from many sources at once) ---
     "https://news.google.com/rss/search?q=Tanzania+economy+shilling&hl=en-US&gl=US&ceid=US:en",
     "https://news.google.com/rss/search?q=Tanzania+inflation+%22Bank+of+Tanzania%22&hl=en-US&gl=US&ceid=US:en",
     "https://news.google.com/rss/search?q=Tanzania+%22natural+gas%22+gold&hl=en-US&gl=US&ceid=US:en",
-    # --- East Africa / EAC monetary ---
+
+    # --- East Africa / EAC monetary (Google News — multi-source) ---
     "https://news.google.com/rss/search?q=%22East+Africa%22+banking+EAC&hl=en-US&gl=US&ceid=US:en",
     "https://news.google.com/rss/search?q=Kenya+%22central+bank%22+%22interest+rate%22&hl=en-US&gl=US&ceid=US:en",
     "https://news.google.com/rss/search?q=Uganda+%22central+bank%22+%22interest+rate%22&hl=en-US&gl=US&ceid=US:en",
-    # --- International financial media (Africa focus) ---
+
+    # --- International financial media (paywalled — Google News for titles only) ---
     "https://news.google.com/rss/search?q=site:ft.com+africa+economy&hl=en-US&gl=US&ceid=US:en",
     "https://news.google.com/rss/search?q=site:bloomberg.com+africa+economy&hl=en-US&gl=US&ceid=US:en",
 ]

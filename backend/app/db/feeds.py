@@ -9,6 +9,7 @@ def _get_label(url: str) -> str:
     if "worldbank"           in url: return "World Bank"
     if "imf.org"             in url: return "IMF"
     if "afdb.org"            in url: return "African Development Bank"
+    if "allafrica.com"       in url: return "AllAfrica"
     if "thecitizen"          in url: return "The Citizen Tanzania"
     if "dailynews.co.tz"     in url: return "Daily News Tanzania"
     if "ippmedia"            in url: return "IPP Media Tanzania"
@@ -19,7 +20,7 @@ def _get_label(url: str) -> str:
     if "ft.com"              in url: return "Financial Times"
     if "Tanzania" in url and "news.google.com" in url: return "Tanzania News Monitor"
     if ("East+Africa" in url or "EAC" in url) and "news.google.com" in url: return "EAC Monitor"
-    if ("Kenya+central" in url or "Uganda+central" in url) and "news.google.com" in url: return "EAC Central Banks"
+    if ("Kenya" in url or "Uganda" in url) and "news.google.com" in url: return "EAC Central Banks"
     return url.split("/")[2]
 
 
@@ -28,6 +29,8 @@ def _get_group(url: str) -> str:
         return "Global Wire"
     if "worldbank" in url or "imf.org" in url or "afdb.org" in url:
         return "Multilateral"
+    if "allafrica.com" in url:
+        return "Africa Aggregator"
     if "thecitizen" in url or "dailynews.co.tz" in url or "ippmedia" in url:
         return "Tanzania Local"
     if "theeastafrican" in url or "businessdailyafrica" in url or "nation.africa" in url:
@@ -38,7 +41,7 @@ def _get_group(url: str) -> str:
         return "Tanzania Monitor"
     if "East+Africa" in url or "EAC" in url:
         return "EAC Monitor"
-    if "Kenya+central" in url or "Uganda+central" in url:
+    if "Kenya" in url or "Uganda" in url:
         return "EAC Central Banks"
     return "Other"
 
