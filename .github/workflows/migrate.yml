@@ -1,0 +1,42 @@
+name: One-time SQLite → PostgreSQL Migration
+
+on:
+  workflow_dispatch:
+
+jobs:
+  migrate:
+    name: Migrate articles to production PostgreSQL
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Copy files to server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: 92.5.113.120
+          username: ubuntu
+          key: ${{ secrets.ORACLE_SSH_KEY }}
+          source: "backend/news.db,backend/migrate_sqlite_to_postgres.py"
+          target: ~/finwatch/
+
+      - name: Run migration inside API container
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: 92.5.113.120
+          username: ubuntu
+          key: ${{ secrets.ORACLE_SSH_KEY }}
+          script: |
+            docker cp ~/finwatch/backend/news.db finwatch-api:/app/backend/news.db
+            docker cp ~/finwatch/backend/migrate_sqlite_to_postgres.py finwatch-api:/app/backend/migrate_sqlite_to_postgres.py
+            docker exec finwatch-api python /app/backend/migrate_sqlite_to_postgres.py /app/backend/news.db
+
+      - name: Verify article count
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: 92.5.113.120
+          username: ubuntu
+          key: ${{ secrets.ORACLE_SSH_KEY }}
+          script: |
+            docker exec finwatch-postgres psql -U finwatch -d finwatch -c "SELECT COUNT(*) FROM articles;"
