@@ -3,7 +3,7 @@ function getApiBase(): string {
   if (envUrl) return envUrl;
   // SSR (no window) or dev: default to port 8000 on the same host
   if (typeof window !== "undefined") {
-    return `${window.location.protocol}//${window.location.hostname}/api`;
+    return `${window.location.protocol}//${window.location.hostname}:8000`;
   }
   return "http://localhost:8000";
 }
