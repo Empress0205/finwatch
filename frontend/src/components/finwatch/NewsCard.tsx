@@ -78,7 +78,21 @@ export const NewsCard = ({ article }: NewsCardProps) => {
         maxWidth="max-w-2xl"
       >
         {article.body ? (
-          <p className="text-[12px] text-muted-foreground leading-relaxed mb-4">{article.body}</p>
+          <>
+            <p className="text-[12px] text-muted-foreground leading-relaxed mb-3">
+              {/[.!?…]$/.test(article.body.trim()) ? article.body : article.body + "…"}
+            </p>
+            {!/[.!?]$/.test(article.body.trim()) && (
+              <a
+                href={article.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[10.5px] font-mono text-primary hover:underline"
+              >
+                Read full article →
+              </a>
+            )}
+          </>
         ) : (
           <p className="text-[12px] text-muted-foreground/50 leading-relaxed italic mb-4">
             No summary available. The article source could not be retrieved — this is common with paywalled or consent-gated pages. Click Source to read the original.

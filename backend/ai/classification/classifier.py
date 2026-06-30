@@ -111,7 +111,7 @@ def classify_by_keywords(title: str, content: str) -> dict:
         confidence = 30
 
     return {
-        "summary":              content[:400].strip() if content else title,
+        "summary":              (content[:400].rsplit(" ", 1)[0].strip() + "…" if len(content) > 400 else content.strip()) if content else title,
         "key_insights":         [],
         "economic_impact":      "",
         "statistics":           [],
