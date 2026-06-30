@@ -15,11 +15,24 @@ from collectors.websites.extractor import resolve_google_news_link, extract_arti
 from app.db.articles import get_unsummarized_articles, update_article_summary
 
 
+_GARBAGE = ("URL Source:", "consent.google.com", "Title: http", "just a moment")
+
+
+def _is_real_content(text: str) -> bool:
+    if not text or len(text.strip()) < 80:
+        return False
+    return not any(marker.lower() in text.lower() for marker in _GARBAGE)
+
+
 def summarize_article(article_text: str, title: str = "") -> dict | None:
     """
     Groq → Ollama → keyword classifier fallback chain.
-    Returns the analysis dict or None if all fail.
+    Skips LLM calls when content is garbage or too short.
     """
+    if not _is_real_content(article_text):
+        print("  No real content — using keyword classifier")
+        return classify_by_keywords(title, article_text or "")
+
     prompt = ANALYSIS_PROMPT.format(article_text=article_text[:4000])
 
     result = call_groq(prompt)
@@ -48,9 +61,9 @@ def process_articles():
         content   = extract_article_text(real_link)
 
         if not content:
-            print("  No content — analysing title via Groq")
+            print("  No content — classifying by title only")
 
-        result = summarize_article(content or title, title=title)
+        result = summarize_article(content or "", title=title)
         if not result:
             print("  Skipping (analysis failed):", title)
             continue

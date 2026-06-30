@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from app.config.settings import GROQ_API_KEY, REPORTS_DIR
 from app.db.articles import get_articles_for_period
 from app.db.reports import save_report, report_exists_for_period
+from ai.summarization.gemini_client import call_gemini_text
 from ai.summarization.groq_client import call_groq_text
 from ai.summarization.ollama_client import call_ollama_text
 from reports.pdf_builder import generate_pdf
@@ -103,6 +104,9 @@ def build_stats(articles: list) -> dict:
 
 
 def _llm(prompt: str) -> str:
+    result = call_gemini_text(prompt)
+    if result:
+        return result
     result = call_groq_text(prompt)
     if result:
         return result

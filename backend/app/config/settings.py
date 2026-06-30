@@ -28,9 +28,10 @@ REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 # LLM endpoints
 OLLAMA_URL  = "http://localhost:11434/api/generate"
 MODEL_NAME  = "llama3.2"
-GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
-GROQ_MODEL  = "llama-3.3-70b-versatile"
-GROQ_URL    = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_API_KEY  = os.environ.get("GROQ_API_KEY", "")
+GROQ_MODEL    = "llama-3.3-70b-versatile"
+GROQ_URL      = "https://api.groq.com/openai/v1/chat/completions"
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
 
 # RSS feeds to monitor
 FEEDS = [
