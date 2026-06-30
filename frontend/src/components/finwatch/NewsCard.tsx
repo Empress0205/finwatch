@@ -35,9 +35,15 @@ export const NewsCard = ({ article }: NewsCardProps) => {
               <h3 className="text-[13px] font-semibold text-foreground leading-snug">
                 {article.title}
               </h3>
-              <p className="mt-1.5 text-[11.5px] text-muted-foreground leading-relaxed line-clamp-2">
-                {article.body}
-              </p>
+              {article.body ? (
+                <p className="mt-1.5 text-[11.5px] text-muted-foreground leading-relaxed line-clamp-2">
+                  {article.body}
+                </p>
+              ) : (
+                <p className="mt-1.5 text-[11.5px] text-muted-foreground/40 leading-relaxed italic line-clamp-2">
+                  Summary pending — article content could not be retrieved from this source.
+                </p>
+              )}
             </div>
 
             {/* Actions */}
@@ -71,7 +77,13 @@ export const NewsCard = ({ article }: NewsCardProps) => {
         title={article.title}
         maxWidth="max-w-2xl"
       >
-        <p className="text-[12px] text-muted-foreground leading-relaxed mb-4">{article.body}</p>
+        {article.body ? (
+          <p className="text-[12px] text-muted-foreground leading-relaxed mb-4">{article.body}</p>
+        ) : (
+          <p className="text-[12px] text-muted-foreground/50 leading-relaxed italic mb-4">
+            No summary available. The article source could not be retrieved — this is common with paywalled or consent-gated pages. Click Source to read the original.
+          </p>
+        )}
         <p className="text-[10.5px] font-mono text-muted-foreground border-t border-border pt-3">
           Source: <strong>{article.src}</strong> · {article.time}
         </p>

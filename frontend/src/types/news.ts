@@ -10,7 +10,7 @@ export interface NewsArticle {
   badge: string;
   badgeLevel: RiskLevel;
   title: string;
-  body: string;
+  body: string | null;
   src: string;
   sourceUrl: string;
   time: string;

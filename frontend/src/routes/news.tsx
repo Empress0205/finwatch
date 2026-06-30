@@ -37,7 +37,11 @@ function apiToNewsArticle(a: ApiArticle): NewsArticle {
     badge: a.risk_category ?? "Macro",
     badgeLevel: level,
     title: a.title,
-    body: a.summary || (a.content ? a.content.slice(0, 220) + "…" : "Analysis in progress."),
+    body: (() => {
+      const s = a.summary;
+      if (s && !/URL Source:|consent\.google|^Title:/i.test(s)) return s;
+      return null;
+    })(),
     src: a.source ?? "",
     sourceUrl: a.link,
     time: relativeTime(a.published_time || a.collected_time),
