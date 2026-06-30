@@ -92,8 +92,11 @@ jobs:
             # Pull the latest images from Docker Hub
             docker compose -f docker-compose.prod.yml pull
 
-            # Recreate containers that changed; leave unchanged ones running
-            docker compose -f docker-compose.prod.yml up -d --remove-orphans || {
+            # Stop all containers cleanly before recreating to avoid race conditions
+            docker compose -f docker-compose.prod.yml down --remove-orphans
+
+            # Bring everything back up
+            docker compose -f docker-compose.prod.yml up -d || {
               echo "=== Deployment failed — API logs ==="
               docker logs finwatch-api --tail 50
               exit 1

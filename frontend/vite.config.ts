@@ -28,6 +28,6 @@ export default defineConfig({
   server: {
     host: "0.0.0.0",
     port: 8080,
-    allowedHosts: true,  // allow all hosts — safe since Nginx is the public entry point
+    allowedHosts: true,
   },
 });
