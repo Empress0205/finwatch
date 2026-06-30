@@ -75,7 +75,6 @@ def create_table():
             source TEXT,
             published_time TEXT,
             collected_time TEXT,
-            content TEXT,
             summary TEXT,
             severity_level TEXT DEFAULT 'info',
             risk_category TEXT DEFAULT 'Macro',
@@ -117,6 +116,20 @@ def migrate_db():
                 conn.commit()
             except Exception:
                 pass  # column already exists
+
+    # Drop content column — raw article text is never stored, only AI summaries
+    if IS_POSTGRES:
+        cursor.execute("""
+            DO $$ BEGIN
+                IF EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_name='articles' AND column_name='content'
+                ) THEN
+                    ALTER TABLE articles DROP COLUMN content;
+                END IF;
+            END $$;
+        """)
+        conn.commit()
     conn.close()
 
 

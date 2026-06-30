@@ -70,7 +70,6 @@ def process_articles():
 
         update_article_summary(
             article_id=article_id,
-            content=content,
             summary=result["summary"],
             severity_level=result.get("severity_level"),
             risk_category=result.get("risk_category"),

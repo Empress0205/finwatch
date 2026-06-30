@@ -51,7 +51,7 @@ def get_unsummarized_articles(limit=10):
     return results
 
 
-def update_article_summary(article_id, content, summary, severity_level=None,
+def update_article_summary(article_id, summary, severity_level=None,
                            risk_category=None, confidence_score=None,
                            tags=None, tanzania_relevance=None, africa_relevance=None,
                            transmission_channel=None, sentiment=None):
@@ -60,8 +60,7 @@ def update_article_summary(article_id, content, summary, severity_level=None,
     tags_json = json.dumps(tags) if isinstance(tags, list) else (tags or "[]")
     cursor.execute("""
         UPDATE articles
-        SET content = %s,
-            summary = %s,
+        SET summary = %s,
             severity_level        = COALESCE(%s, severity_level),
             risk_category         = COALESCE(%s, risk_category),
             confidence_score      = COALESCE(%s, confidence_score),
@@ -71,7 +70,7 @@ def update_article_summary(article_id, content, summary, severity_level=None,
             transmission_channel  = COALESCE(%s, transmission_channel),
             sentiment             = COALESCE(%s, sentiment)
         WHERE id = %s
-    """, (content, summary, severity_level, risk_category, confidence_score,
+    """, (summary, severity_level, risk_category, confidence_score,
           tags_json, tanzania_relevance, africa_relevance, transmission_channel, sentiment, article_id))
     conn.commit()
     conn.close()
@@ -191,12 +190,12 @@ def api_get_article_by_id(article_id: int):
     conn = connect_db()
     cursor = conn.cursor()
     cursor.execute(
-        f"SELECT {', '.join(API_COLS)}, content FROM articles WHERE id = %s",
+        f"SELECT {', '.join(API_COLS)} FROM articles WHERE id = %s",
         (article_id,)
     )
     row = cursor.fetchone()
     conn.close()
-    return _row_to_dict(row, API_COLS + ["content"]) if row else None
+    return _row_to_dict(row, API_COLS) if row else None
 
 
 def api_get_alerts(limit=20, offset=0, search=None, reviewed=None):

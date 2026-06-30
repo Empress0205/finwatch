@@ -16,7 +16,7 @@ from urllib.parse import urlparse
 
 COLS = [
     "title", "link", "source", "published_time", "collected_time",
-    "content", "summary", "severity_level", "risk_category",
+    "summary", "severity_level", "risk_category",
     "confidence_score", "tags", "tanzania_relevance", "africa_relevance",
     "transmission_channel", "reviewed", "sentiment",
 ]
