@@ -7,6 +7,10 @@ RUN npm ci
 
 COPY . .
 
+# VITE_API_URL must be set as an environment variable in docker-compose.
+# Vite's dev server reads it at runtime (no build-time baking needed here).
+ENV VITE_API_URL=http://localhost:8000
+
 EXPOSE 8080
 
 # NOTE: This project targets Cloudflare Workers (see @cloudflare/vite-plugin).
