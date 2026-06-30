@@ -5,16 +5,12 @@ SEVERITY_PTS = {"critical": 3, "high": 2, "medium": 1}
 
 # SQL fragments that differ between PostgreSQL and SQLite
 if IS_POSTGRES:
-    # Guard against legacy 'N/A' strings stored before date normalisation was added
-    _DATE_SAFE = "published_time ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'"
-    _STALE     = "published_time ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' AND (collected_time::date - published_time::date) <= 30"
-    # Use TO_CHAR so both sides of >= are text — avoids implicit text→timestamp cast failures
-    _7DAYS     = "TO_CHAR(NOW() - INTERVAL '7 days', 'YYYY-MM-DD HH24:MI:SS')"
-    _1DAY      = "TO_CHAR(NOW() - INTERVAL '1 day',  'YYYY-MM-DD HH24:MI:SS')"
+    _STALE     = "(collected_time::date - published_time::date) <= 30"
+    _7DAYS     = "NOW() - INTERVAL '7 days'"
+    _1DAY      = "NOW() - INTERVAL '1 day'"
     _MONTH_FMT = "TO_CHAR(published_time::timestamp, 'YYYY-MM')"
     _DAYS_AGO  = "GREATEST(0, EXTRACT(EPOCH FROM (NOW() - published_time::timestamp)) / 86400)"
 else:
-    _DATE_SAFE = "published_time GLOB '????-??-??*'"
     _STALE     = "julianday(collected_time) - julianday(published_time) <= 30"
     _7DAYS     = "datetime('now', '-7 days')"
     _1DAY      = "datetime('now', '-1 day')"
@@ -209,7 +205,7 @@ def api_get_dashboard_stats() -> dict:
 
     cursor.execute(f"""
         SELECT COUNT(*) FROM articles
-        WHERE published_time IS NOT NULL AND {_DATE_SAFE} AND published_time >= {_1DAY}
+        WHERE published_time IS NOT NULL AND published_time >= {_1DAY}
     """)
     last_24h = cursor.fetchone()[0]
 
@@ -234,8 +230,8 @@ def api_get_dashboard_stats() -> dict:
                SUM(CASE WHEN severity_level IN ('low','info')   THEN 1 ELSE 0 END) AS low,
                COUNT(*) AS total
         FROM articles
-        WHERE published_time IS NOT NULL AND {_DATE_SAFE}
-        GROUP BY 1 ORDER BY 1 DESC LIMIT 12
+        WHERE published_time IS NOT NULL
+        GROUP BY month ORDER BY month DESC LIMIT 12
     """)
     trend_rows = cursor.fetchall()
 
@@ -245,8 +241,8 @@ def api_get_dashboard_stats() -> dict:
                SUM(CASE WHEN sentiment = 'neutral'  THEN 1 ELSE 0 END) AS neutral,
                SUM(CASE WHEN sentiment = 'negative' THEN 1 ELSE 0 END) AS negative
         FROM articles
-        WHERE published_time IS NOT NULL AND {_DATE_SAFE}
-        GROUP BY 1 ORDER BY 1 DESC LIMIT 12
+        WHERE published_time IS NOT NULL
+        GROUP BY month ORDER BY month DESC LIMIT 12
     """)
     sentiment_rows = cursor.fetchall()
 
