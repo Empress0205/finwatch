@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 
 from app.config.settings import KEYWORDS
@@ -8,17 +8,22 @@ from collectors.rss.fetcher import fetch_feed, parse_feed, get_source
 
 
 def _normalise_date(raw: str) -> str | None:
-    """Return published date as 'YYYY-MM-DD HH:MM:SS' regardless of input format."""
+    """Return published date as UTC 'YYYY-MM-DD HH:MM:SS' regardless of input format."""
     if not raw or raw == "N/A":
         return None
-    # RFC 2822 (RSS pubDate): "Thu, 04 Jun 2026 14:02:59 GMT"
+    # RFC 2822 (RSS pubDate): "Thu, 04 Jun 2026 14:02:59 GMT" / "-0500"
     try:
-        return parsedate_to_datetime(raw).strftime("%Y-%m-%d %H:%M:%S")
+        dt = parsedate_to_datetime(raw)
+        return dt.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
     except Exception:
         pass
-    # ISO 8601 (Atom): "2026-06-17T03:03:00Z" or "2026-06-17 03:03:00"
+    # ISO 8601 (Atom): "2026-06-17T03:03:00Z" / "+03:00" / no offset
     try:
-        return raw[:19].replace("T", " ")
+        cleaned = raw.strip().replace(" ", "T")
+        if len(cleaned) > 19 and cleaned[19] in ("+", "-", "Z"):
+            dt = datetime.fromisoformat(cleaned.replace("Z", "+00:00"))
+            return dt.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        return cleaned[:19].replace("T", " ")
     except Exception:
         return None
 

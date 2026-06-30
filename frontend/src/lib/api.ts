@@ -247,7 +247,9 @@ export const api = {
 /** Format a DB datetime string as a human-readable relative time. */
 export function relativeTime(dateStr: string): string {
   if (!dateStr) return "";
-  const d = new Date(dateStr.replace(" ", "T"));
+  const normalized = dateStr.replace(" ", "T");
+  const utc = /Z|[+-]\d{2}:\d{2}$/.test(normalized) ? normalized : normalized + "Z";
+  const d = new Date(utc);
   if (isNaN(d.getTime())) return dateStr;
   const diffMs = Date.now() - d.getTime();
   const diffMin = Math.floor(diffMs / 60_000);
