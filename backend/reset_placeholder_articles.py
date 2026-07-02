@@ -18,8 +18,8 @@ def reset_bad_articles():
     cur = conn.cursor()
 
     cur.execute(
-        "UPDATE articles SET summary = NULL WHERE summary = %s OR LOWER(transmission_channel) LIKE %s",
-        (PLACEHOLDER_SUMMARY, "e.g.%"),
+        "UPDATE articles SET summary = NULL WHERE summary LIKE %s OR LOWER(transmission_channel) LIKE %s",
+        (f"{PLACEHOLDER_SUMMARY}%", "e.g.%"),
     )
     placeholder_count = cur.rowcount
     conn.commit()

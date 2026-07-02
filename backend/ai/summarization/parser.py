@@ -29,7 +29,9 @@ def parse_llm_json(raw: str) -> dict:
 
     if not isinstance(result["summary"], str):
         result["summary"] = str(result["summary"]) if result["summary"] else ""
-    if result["summary"].strip() == PLACEHOLDER_SUMMARY:
+    if result["summary"].strip().startswith(PLACEHOLDER_SUMMARY):
+        # Catches both a full echo of the placeholder and a partial echo where
+        # the model kept the placeholder phrase but appended more after it.
         raise ValueError("LLM echoed the prompt's placeholder summary instead of generating one")
 
     if not isinstance(result["severity_level"], str):
