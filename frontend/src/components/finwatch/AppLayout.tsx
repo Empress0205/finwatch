@@ -24,6 +24,11 @@ const nav = [
   { to: "/settings", label: "Settings", icon: Settings },
 ] as const;
 
+function readLocalStorage(key: string): string | null {
+  if (typeof localStorage === "undefined") return null;
+  return localStorage.getItem(key);
+}
+
 function getDisplayName(username: string): { short: string; full: string } {
   if (username === "a.hassan") return { short: "Dr. Hassan", full: "Dr. Amina Hassan" };
   if (username === "j.mwangi") return { short: "J. Mwangi", full: "James Mwangi" };
@@ -93,12 +98,14 @@ export function AppLayout({
     }
   };
 
-  const [alertsLastSeenAt, setAlertsLastSeenAt]   = useState(() =>
-    localStorage.getItem("alertsLastSeenAt") ?? ""
-  );
-  const [reportsLastSeenAt, setReportsLastSeenAt] = useState(() =>
-    localStorage.getItem("reportsLastSeenAt") ?? ""
-  );
+  // Start empty on both server and first client render (avoids a hydration
+  // mismatch), then read the real persisted value once mounted.
+  const [alertsLastSeenAt, setAlertsLastSeenAt]   = useState("");
+  const [reportsLastSeenAt, setReportsLastSeenAt] = useState("");
+  useEffect(() => {
+    setAlertsLastSeenAt(readLocalStorage("alertsLastSeenAt") ?? "");
+    setReportsLastSeenAt(readLocalStorage("reportsLastSeenAt") ?? "");
+  }, []);
   const [notifOpen, setNotifOpen] = useState(false);
   const notifRef    = useRef<HTMLDivElement>(null);
   const wasOpenRef  = useRef(false);
@@ -133,7 +140,7 @@ export function AppLayout({
   // Sync alertsLastSeenAt when another tab marks alerts seen
   useEffect(() => {
     const handler = () =>
-      setAlertsLastSeenAt(localStorage.getItem("alertsLastSeenAt") ?? "");
+      setAlertsLastSeenAt(readLocalStorage("alertsLastSeenAt") ?? "");
     window.addEventListener("alertsSeen", handler);
     return () => window.removeEventListener("alertsSeen", handler);
   }, []);

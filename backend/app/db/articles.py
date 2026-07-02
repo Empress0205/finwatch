@@ -5,6 +5,7 @@ API_COLS = [
     "id", "title", "link", "source", "published_time", "collected_time",
     "summary", "severity_level", "risk_category", "confidence_score",
     "tags", "tanzania_relevance", "africa_relevance", "transmission_channel", "reviewed", "sentiment",
+    "key_insights", "economic_impact",
 ]
 
 
@@ -14,6 +15,11 @@ def _row_to_dict(row, cols):
         d["tags"] = json.loads(d["tags"]) if d.get("tags") else []
     except Exception:
         d["tags"] = []
+    if "key_insights" in d:
+        try:
+            d["key_insights"] = json.loads(d["key_insights"]) if d.get("key_insights") else []
+        except Exception:
+            d["key_insights"] = []
     return d
 
 
@@ -54,10 +60,12 @@ def get_unsummarized_articles(limit=10):
 def update_article_summary(article_id, summary, severity_level=None,
                            risk_category=None, confidence_score=None,
                            tags=None, tanzania_relevance=None, africa_relevance=None,
-                           transmission_channel=None, sentiment=None):
+                           transmission_channel=None, sentiment=None,
+                           key_insights=None, economic_impact=None):
     conn = connect_db()
     cursor = conn.cursor()
     tags_json = json.dumps(tags) if isinstance(tags, list) else (tags or "[]")
+    key_insights_json = json.dumps(key_insights) if isinstance(key_insights, list) else (key_insights or "[]")
     cursor.execute("""
         UPDATE articles
         SET summary = %s,
@@ -68,10 +76,13 @@ def update_article_summary(article_id, summary, severity_level=None,
             tanzania_relevance    = COALESCE(%s, tanzania_relevance),
             africa_relevance      = COALESCE(%s, africa_relevance),
             transmission_channel  = COALESCE(%s, transmission_channel),
-            sentiment             = COALESCE(%s, sentiment)
+            sentiment             = COALESCE(%s, sentiment),
+            key_insights          = COALESCE(%s, key_insights),
+            economic_impact       = COALESCE(%s, economic_impact)
         WHERE id = %s
     """, (summary, severity_level, risk_category, confidence_score,
-          tags_json, tanzania_relevance, africa_relevance, transmission_channel, sentiment, article_id))
+          tags_json, tanzania_relevance, africa_relevance, transmission_channel, sentiment,
+          key_insights_json, economic_impact, article_id))
     conn.commit()
     conn.close()
 

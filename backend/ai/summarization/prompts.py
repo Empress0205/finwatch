@@ -25,12 +25,22 @@ _ANALYSIS_PROMPT_TEMPLATE = """Analyze the following article and return ONLY a v
   "sentiment": "positive|neutral|negative"
 }}
 
+SCOPE — this is a FINANCIAL AND ECONOMIC risk assessment, not a general news summary.
+Being about Tanzania or Africa is NOT by itself enough for high relevance or severity — the
+content must concern the economy, financial system, trade, currency, banking, prices,
+government finances, or monetary policy. Articles that mention Tanzania/Africa but are about
+unrelated topics (sports, entertainment, road-safety tech, healthcare delivery, general
+infrastructure, culture, etc.) must be scored LOW on tanzania_relevance/africa_relevance
+(0-29) and severity_level "info", regardless of how prominently the country/continent is
+mentioned. Do not manufacture an economic angle that the article itself does not make.
+
 SEVERITY — pick ONE:
 - critical: Immediate systemic crisis, requires urgent BoT action
 - high: Significant threat, elevated risk, warrants close monitoring
 - medium: Notable development, moderate risk
 - low: Positive or minor news, minimal risk
-- info: Informational only, no risk implication
+- info: Informational only, no risk implication — including any article with no real
+  financial/economic substance regardless of topic prominence
 
 RISK CATEGORY — pick ONE:
 - FX Risk: Foreign exchange, currency, TZS/USD rate, forex reserves
@@ -53,17 +63,20 @@ SENTIMENT — pick ONE:
 - neutral: Factual/informational reporting with no clear positive or negative tone
 - negative: Pessimistic tone, reports crisis, decline, risk, warning, or loss
 
-TANZANIA RELEVANCE (0-100):
-- 90-100: Directly about Tanzania or explicitly mentions TZS/BoT
-- 60-89: About East Africa or Tanzania's direct trading partners
-- 30-59: Emerging-market news that affects Tanzania indirectly
-- 0-29: Global news with very indirect Tanzania exposure
+TANZANIA RELEVANCE (0-100) — degree of relevance to Tanzania's ECONOMY/FINANCIAL SYSTEM specifically:
+- 90-100: Directly about Tanzania's economy/finances, or explicitly mentions TZS/BoT/inflation/trade/banking in a Tanzania context
+- 60-89: About East Africa's economy or Tanzania's direct trading partners' economies
+- 30-59: Emerging-market economic news that affects Tanzania indirectly
+- 0-29: Global economic news with very indirect Tanzania exposure, OR any Tanzania-related
+  article with no financial/economic substance (e.g. sports, entertainment, road-safety tech,
+  healthcare delivery, general infrastructure, culture)
 
-AFRICA RELEVANCE (0-100):
-- 80-100: About the African continent broadly — African Union, AfDB, COMESA, SADC, ECOWAS, pan-African policy
-- 60-79: About East Africa or a specific African sub-region (West, Southern, North, Horn of Africa)
-- 30-59: Mentions multiple African countries or African emerging-market themes
-- 0-29: Global news with minimal or no Africa-specific content
+AFRICA RELEVANCE (0-100) — degree of relevance to the African continent's ECONOMY/FINANCIAL SYSTEM specifically:
+- 80-100: About the African continent's economy broadly — African Union, AfDB, COMESA, SADC, ECOWAS, pan-African economic policy
+- 60-79: About East Africa's economy or a specific African sub-region's economy (West, Southern, North, Horn of Africa)
+- 30-59: Mentions multiple African countries or African emerging-market economic themes
+- 0-29: Global news with minimal or no Africa-specific economic content, OR any Africa-related
+  article with no financial/economic substance
 
 ARTICLE:
 {article_text}"""

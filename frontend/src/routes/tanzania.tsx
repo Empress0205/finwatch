@@ -3,11 +3,12 @@ import { useMemo, useState, useEffect } from "react";
 import { AppLayout } from "@/components/finwatch/AppLayout";
 import {
   MapPin, AlertTriangle, Globe, Activity, TrendingUp,
-  ChevronLeft, ChevronRight, ExternalLink, CheckCircle2, Database, Zap,
+  ChevronLeft, ChevronRight, ExternalLink, CheckCircle2, Database, Zap, Search, X,
+  ArrowUp, ArrowDown, Minus, Check, Loader2,
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts";
 import { useChartTheme } from "@/components/finwatch/ChartCard";
-import { useArticles, useDashboardStats } from "@/hooks/useNewsData";
+import { useArticles, useDashboardStats, useMarkReviewed } from "@/hooks/useNewsData";
 import { relativeTime } from "@/lib/api";
 
 export const Route = createFileRoute("/tanzania")({
@@ -117,18 +118,33 @@ function TanzaniaPage() {
   const [threatPage, setThreatPage]     = useState(0);
   const [filterSev, setFilterSev]       = useState<Sev | null>(null);
   const [filterChannel, setFilterChannel] = useState<string | null>(null);
+  const [hideReviewed, setHideReviewed] = useState(false);
+  const markReviewed = useMarkReviewed();
 
   const currentYear = new Date().getFullYear().toString();
-  const publishedAfter = `${currentYear}-01-01`;
+  const [dateFrom, setDateFrom]   = useState(`${currentYear}-01-01`);
+  const [dateTo, setDateTo]       = useState("");
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch]       = useState("");
 
   const { data, isLoading } = useArticles({
     tanzania_relevance_min: 60,
     limit: 5000,
-    published_after: publishedAfter,
+    date_from: dateFrom || undefined,
+    date_to: dateTo || undefined,
+    search: search || undefined,
   });
   const { data: statsData } = useDashboardStats();
 
+  // Debounce free-text search so we don't refetch on every keystroke
+  useEffect(() => {
+    const id = setTimeout(() => setSearch(searchInput.trim()), 400);
+    return () => clearTimeout(id);
+  }, [searchInput]);
+
   const articles = useMemo(() => data?.articles ?? [], [data?.articles]);
+
+  const rangeLabel = dateTo ? `${dateFrom} to ${dateTo}` : `since ${dateFrom}`;
 
   const uniqueSources = useMemo(
     () => new Set(articles.map((a) => a.source).filter(Boolean)).size,
@@ -139,6 +155,21 @@ function TanzaniaPage() {
     const cutoff = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
     return articles.filter((a) => (a.published_time ?? "").slice(0, 10) >= cutoff).length;
   }, [articles]);
+
+  // Week-over-week delta for the 30-Day Activity Trend chart
+  const weekDelta = useMemo(() => {
+    const now = Date.now();
+    const cutoffThisWeek = new Date(now - 7 * 86400000).toISOString().slice(0, 10);
+    const cutoffLastWeek = new Date(now - 14 * 86400000).toISOString().slice(0, 10);
+    let lastWeekCount = 0;
+    articles.forEach((a) => {
+      const d = (a.published_time ?? "").slice(0, 10);
+      if (d >= cutoffLastWeek && d < cutoffThisWeek) lastWeekCount++;
+    });
+    if (lastWeekCount === 0) return thisWeekCount > 0 ? { pct: null, lastWeekCount } : { pct: 0, lastWeekCount };
+    const pct = Math.round(((thisWeekCount - lastWeekCount) / lastWeekCount) * 100);
+    return { pct, lastWeekCount };
+  }, [articles, thisWeekCount]);
 
   const topRiskCategory = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -184,13 +215,14 @@ function TanzaniaPage() {
       sortedThreats.filter(
         (a) =>
           (!filterSev || a.severity_level === filterSev) &&
-          (!filterChannel || (a.transmission_channel || "General") === filterChannel),
+          (!filterChannel || (a.transmission_channel || "General") === filterChannel) &&
+          (!hideReviewed || !a.reviewed),
       ),
-    [sortedThreats, filterSev, filterChannel],
+    [sortedThreats, filterSev, filterChannel, hideReviewed],
   );
 
   // Reset to page 0 whenever filters change
-  useEffect(() => { setThreatPage(0); }, [filterSev, filterChannel]);
+  useEffect(() => { setThreatPage(0); }, [filterSev, filterChannel, hideReviewed, dateFrom, dateTo, search]);
 
   const totalThreatPages = Math.ceil(filteredThreats.length / THREATS_PER_PAGE);
   const threatsPage = filteredThreats.slice(
@@ -291,7 +323,7 @@ function TanzaniaPage() {
                 ALL CLEAR
               </div>
               <div className="text-[12px] text-foreground leading-relaxed">
-                No critical or high-severity Tanzania alerts in {currentYear}.{" "}
+                No critical or high-severity Tanzania alerts {rangeLabel}.{" "}
                 {articles.length} article{articles.length !== 1 ? "s" : ""} monitored — all at medium severity or below.
               </div>
             </div>
@@ -313,7 +345,7 @@ function TanzaniaPage() {
               <MiniStatCard
                 label="Tanzania-Relevant"
                 value={(data?.total ?? articles.length).toLocaleString()}
-                sub={`published in ${currentYear}`}
+                sub={rangeLabel}
                 accent="#c9a227"
                 icon={MapPin}
               />
@@ -342,6 +374,126 @@ function TanzaniaPage() {
           )}
         </div>
 
+        {/* ── Severity Breakdown + 30-day Trend ─────────────────────────── */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+
+          {/* Severity Breakdown */}
+          <div className="bg-card border border-border rounded-3xl overflow-hidden">
+            <div className="px-6 py-5 border-b border-border">
+              <h2 className="text-[13px] font-bold text-foreground">Severity Breakdown</h2>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                Tanzania-relevant articles by severity level
+              </p>
+            </div>
+            <div className="p-5 space-y-3">
+              {isLoading
+                ? Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-8" />)
+                : sevBreakdown.map(({ sev, count, pct }) => (
+                    <div key={sev} className="flex items-center gap-3">
+                      <div
+                        className="text-[10px] font-mono font-bold w-16 shrink-0"
+                        style={{ color: SEV_COLOR[sev] }}
+                      >
+                        {SEV_LABEL[sev]}
+                      </div>
+                      <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all"
+                          style={{ width: `${pct}%`, background: SEV_COLOR[sev] }}
+                        />
+                      </div>
+                      <div
+                        className="text-[11px] font-mono font-bold tabular-nums w-6 text-right"
+                        style={{ color: SEV_COLOR[sev] }}
+                      >
+                        {count}
+                      </div>
+                    </div>
+                  ))}
+            </div>
+          </div>
+
+          {/* 30-day Trend */}
+          <div className="bg-card border border-border rounded-3xl overflow-hidden">
+            <div className="px-6 py-5 border-b border-border flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-[13px] font-bold text-foreground">30-Day Activity Trend</h2>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  Tanzania-relevant articles by published date
+                </p>
+              </div>
+              {!isLoading && (
+                <div
+                  className="flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-mono font-bold shrink-0"
+                  style={{
+                    background: weekDelta.pct === null || weekDelta.pct > 0 ? "#22c55e20" : weekDelta.pct < 0 ? "#ef444420" : "var(--color-muted)",
+                    color: weekDelta.pct === null || weekDelta.pct > 0 ? "#22c55e" : weekDelta.pct < 0 ? "#ef4444" : "var(--color-muted-foreground)",
+                  }}
+                  title={`${weekDelta.lastWeekCount} articles last week vs ${thisWeekCount} this week`}
+                >
+                  {weekDelta.pct === null ? (
+                    <>
+                      <ArrowUp className="size-3" /> New activity
+                    </>
+                  ) : weekDelta.pct > 0 ? (
+                    <><ArrowUp className="size-3" /> {weekDelta.pct}% vs last week</>
+                  ) : weekDelta.pct < 0 ? (
+                    <><ArrowDown className="size-3" /> {Math.abs(weekDelta.pct)}% vs last week</>
+                  ) : (
+                    <><Minus className="size-3" /> Flat vs last week</>
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="h-[200px] p-4">
+              {isLoading ? (
+                <Skeleton className="w-full h-full" />
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={trendData} barCategoryGap="20%">
+                    <XAxis
+                      dataKey="label"
+                      tick={{ fill: chartTheme.axis, fontSize: 9, fontFamily: "monospace" }}
+                      axisLine={false}
+                      tickLine={false}
+                      interval={4}
+                    />
+                    <YAxis
+                      allowDecimals={false}
+                      tick={{ fill: chartTheme.axis, fontSize: 9 }}
+                      axisLine={false}
+                      tickLine={false}
+                      width={24}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        background: "var(--color-card)",
+                        border: "1px solid var(--color-border)",
+                        borderRadius: "12px",
+                        fontSize: "11px",
+                        fontFamily: "monospace",
+                      }}
+                      cursor={{ fill: "var(--color-muted)", opacity: 0.4 }}
+                      formatter={(v: number) => [v, "Articles"]}
+                      labelFormatter={(label) => label}
+                    />
+                    <Bar dataKey="count" radius={[3, 3, 0, 0]}>
+                      {trendData.map((entry, i) => (
+                        <Cell
+                          key={i}
+                          fill={entry.count === 0 ? "var(--color-muted)" : "#f97316"}
+                          fillOpacity={entry.count === 0 ? 0.3 : 0.85}
+                        />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
+            </div>
+          </div>
+
+        </div>
+
         {/* ── Tanzania Threats ───────────────────────────────────────────── */}
         <div>
           <div className="flex items-center justify-between mb-3">
@@ -351,6 +503,47 @@ function TanzaniaPage() {
                 {filteredThreats.length} of {articles.length} article{articles.length !== 1 ? "s" : ""}
               </span>
             )}
+          </div>
+
+          {/* Search + Date Range */}
+          <div className="flex flex-wrap items-center gap-2 mb-3">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+              <input
+                type="text"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search title or summary…"
+                className="w-full pl-8 pr-8 py-1.5 text-[11px] font-mono rounded-xl border border-border bg-card focus:outline-none focus:border-[#c9a227]/50"
+              />
+              {searchInput && (
+                <button
+                  onClick={() => setSearchInput("")}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  aria-label="Clear search"
+                >
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </div>
+            <label className="flex items-center gap-1.5 text-[10px] font-mono text-muted-foreground">
+              From
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                className="px-2 py-1.5 text-[11px] font-mono rounded-xl border border-border bg-card focus:outline-none focus:border-[#c9a227]/50"
+              />
+            </label>
+            <label className="flex items-center gap-1.5 text-[10px] font-mono text-muted-foreground">
+              To
+              <input
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                className="px-2 py-1.5 text-[11px] font-mono rounded-xl border border-border bg-card focus:outline-none focus:border-[#c9a227]/50"
+              />
+            </label>
           </div>
 
           {/* Filter Pills */}
@@ -389,6 +582,12 @@ function TanzaniaPage() {
                       onClick={() => setFilterChannel(filterChannel === ch ? null : ch)}
                     />
                   ))}
+                  <FilterPill
+                    label="Hide Reviewed"
+                    active={hideReviewed}
+                    color="#22c55e"
+                    onClick={() => setHideReviewed((v) => !v)}
+                  />
                 </div>
               )}
             </div>
@@ -459,10 +658,34 @@ function TanzaniaPage() {
                               </div>
                             )}
 
-                            {article.summary && (
+                            {article.summary === null ? (
+                              <div className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground/50 italic">
+                                Not yet analyzed — queued for AI review
+                              </div>
+                            ) : article.summary ? (
                               <div className="text-[12px] text-muted-foreground leading-relaxed break-words">
                                 {article.summary}
                               </div>
+                            ) : null}
+
+                            {article.economic_impact && (
+                              <div className="mt-2 text-[11px] text-muted-foreground leading-relaxed break-words">
+                                <span className="font-mono font-bold uppercase tracking-wider text-[9.5px]" style={{ color: c }}>
+                                  Economic Impact:{" "}
+                                </span>
+                                {article.economic_impact}
+                              </div>
+                            )}
+
+                            {article.key_insights && article.key_insights.length > 0 && (
+                              <ul className="mt-2 space-y-1">
+                                {article.key_insights.map((insight, i) => (
+                                  <li key={i} className="text-[11px] text-muted-foreground leading-relaxed flex gap-1.5">
+                                    <span style={{ color: c }}>•</span>
+                                    <span className="break-words">{insight}</span>
+                                  </li>
+                                ))}
+                              </ul>
                             )}
 
                             {/* Tags row */}
@@ -498,24 +721,41 @@ function TanzaniaPage() {
                             </div>
                           </div>
 
-                          {/* Confidence box */}
-                          <div className="flex flex-col items-center justify-center rounded-2xl border border-border px-6 py-4 bg-muted/30 min-w-[120px]">
-                            <div className="text-[9.5px] font-mono uppercase tracking-widest text-muted-foreground mb-1">
-                              Confidence
-                            </div>
-                            <div
-                              className="text-[30px] font-bold font-mono tabular-nums leading-none"
-                              style={{ color: c }}
-                            >
-                              {Math.round(article.confidence_score ?? 0)}%
-                            </div>
-                            <div
-                              className="mt-1 text-[9px] font-mono uppercase tracking-widest"
-                              style={{ color: c }}
+                          {/* Severity + confidence box — kept visually distinct so a reader
+                              doesn't read "80% / CRITICAL" as one fused "80% chance of critical" signal */}
+                          <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border px-6 py-4 bg-muted/30 min-w-[120px]">
+                            <span
+                              className="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold uppercase tracking-widest"
+                              style={{ background: `${c}20`, color: c }}
                             >
                               {article.severity_level}
+                            </span>
+                            <div className="text-center">
+                              <div className="text-[22px] font-bold font-mono tabular-nums leading-none text-foreground">
+                                {Math.round(article.confidence_score ?? 0)}%
+                              </div>
+                              <div className="mt-1 text-[8.5px] font-mono uppercase tracking-widest text-muted-foreground">
+                                AI Confidence
+                              </div>
                             </div>
-                            <div className="mt-3 w-8 h-[2px] rounded-full" style={{ background: c }} />
+                            {(article.severity_level === "critical" || article.severity_level === "high") && (
+                              article.reviewed ? (
+                                <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[9px] font-mono font-bold uppercase tracking-wider bg-[#22c55e]/10 text-[#22c55e]">
+                                  <Check className="size-3" /> Reviewed
+                                </div>
+                              ) : (
+                                <button
+                                  onClick={() => markReviewed.mutate(article.id)}
+                                  disabled={markReviewed.isPending && markReviewed.variables === article.id}
+                                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[9px] font-mono font-bold uppercase tracking-wider border border-border hover:bg-muted/50 disabled:opacity-50 transition-colors"
+                                >
+                                  {markReviewed.isPending && markReviewed.variables === article.id
+                                    ? <Loader2 className="size-3 animate-spin" />
+                                    : <Check className="size-3" />}
+                                  Mark Reviewed
+                                </button>
+                              )
+                            )}
                           </div>
                         </div>
                       </div>
@@ -548,102 +788,6 @@ function TanzaniaPage() {
               )}
             </>
           )}
-        </div>
-
-        {/* ── Severity Breakdown + 30-day Trend ─────────────────────────── */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-
-          {/* Severity Breakdown */}
-          <div className="bg-card border border-border rounded-3xl overflow-hidden">
-            <div className="px-6 py-5 border-b border-border">
-              <h2 className="text-[13px] font-bold text-foreground">Severity Breakdown</h2>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Tanzania-relevant articles by severity level
-              </p>
-            </div>
-            <div className="p-5 space-y-3">
-              {isLoading
-                ? Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-8" />)
-                : sevBreakdown.map(({ sev, count, pct }) => (
-                    <div key={sev} className="flex items-center gap-3">
-                      <div
-                        className="text-[10px] font-mono font-bold w-16 shrink-0"
-                        style={{ color: SEV_COLOR[sev] }}
-                      >
-                        {SEV_LABEL[sev]}
-                      </div>
-                      <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all"
-                          style={{ width: `${pct}%`, background: SEV_COLOR[sev] }}
-                        />
-                      </div>
-                      <div
-                        className="text-[11px] font-mono font-bold tabular-nums w-6 text-right"
-                        style={{ color: SEV_COLOR[sev] }}
-                      >
-                        {count}
-                      </div>
-                    </div>
-                  ))}
-            </div>
-          </div>
-
-          {/* 30-day Trend */}
-          <div className="bg-card border border-border rounded-3xl overflow-hidden">
-            <div className="px-6 py-5 border-b border-border">
-              <h2 className="text-[13px] font-bold text-foreground">30-Day Activity Trend</h2>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                Tanzania-relevant articles by published date
-              </p>
-            </div>
-            <div className="h-[200px] p-4">
-              {isLoading ? (
-                <Skeleton className="w-full h-full" />
-              ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={trendData} barCategoryGap="20%">
-                    <XAxis
-                      dataKey="label"
-                      tick={{ fill: chartTheme.axis, fontSize: 9, fontFamily: "monospace" }}
-                      axisLine={false}
-                      tickLine={false}
-                      interval={4}
-                    />
-                    <YAxis
-                      allowDecimals={false}
-                      tick={{ fill: chartTheme.axis, fontSize: 9 }}
-                      axisLine={false}
-                      tickLine={false}
-                      width={24}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        background: "var(--color-card)",
-                        border: "1px solid var(--color-border)",
-                        borderRadius: "12px",
-                        fontSize: "11px",
-                        fontFamily: "monospace",
-                      }}
-                      cursor={{ fill: "var(--color-muted)", opacity: 0.4 }}
-                      formatter={(v: number) => [v, "Articles"]}
-                      labelFormatter={(label) => label}
-                    />
-                    <Bar dataKey="count" radius={[3, 3, 0, 0]}>
-                      {trendData.map((entry, i) => (
-                        <Cell
-                          key={i}
-                          fill={entry.count === 0 ? "var(--color-muted)" : "#f97316"}
-                          fillOpacity={entry.count === 0 ? 0.3 : 0.85}
-                        />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              )}
-            </div>
-          </div>
-
         </div>
 
       </div>

@@ -114,6 +114,8 @@ def process_articles():
             africa_relevance=result.get("africa_relevance"),
             transmission_channel=result.get("transmission_channel"),
             sentiment=result.get("sentiment"),
+            key_insights=result.get("key_insights"),
+            economic_impact=result.get("economic_impact"),
         )
         print(f"  Saved: [{result.get('severity_level','?').upper()}] "
               f"{result.get('risk_category','?')} — {title}")

@@ -17,7 +17,7 @@ export interface ApiArticle {
   source: string;
   published_time: string;
   collected_time: string;
-  summary: string;
+  summary: string | null; // null means not yet processed by the AI pipeline
   severity_level: "critical" | "high" | "medium" | "low" | "info";
   risk_category: string;
   confidence_score: number;
@@ -28,6 +28,8 @@ export interface ApiArticle {
   content?: string;
   reviewed?: boolean | number;
   sentiment?: "positive" | "neutral" | "negative";
+  key_insights?: string[];
+  economic_impact?: string;
 }
 
 export type ReportScope      = "east_africa" | "africa" | "global";

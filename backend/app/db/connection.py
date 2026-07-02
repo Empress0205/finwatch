@@ -103,6 +103,8 @@ def migrate_db():
         ("transmission_channel", "TEXT DEFAULT ''"),
         ("reviewed",             "INTEGER DEFAULT 0"),
         ("sentiment",            "TEXT DEFAULT 'neutral'"),
+        ("key_insights",         "TEXT DEFAULT '[]'"),
+        ("economic_impact",      "TEXT DEFAULT ''"),
     ]
     for col_name, col_def in new_columns:
         if IS_POSTGRES:
