@@ -1,67 +1,88 @@
 from app.db.connection import connect_db, IS_POSTGRES
 from app.config.settings import FEEDS
 
+# Explicit per-URL label/group so feeds sharing a publisher (e.g. IMF News vs
+# IMF Blogs) show up as distinct, identifiable rows instead of colliding.
+_FEED_INFO = {
+    "https://feeds.bbci.co.uk/news/business/rss.xml":                                                                          ("BBC News — Business", "Global Wire"),
+    "https://feeds.bbci.co.uk/news/world/africa/rss.xml":                                                                      ("BBC News — Africa", "Global Wire"),
+    "https://rss.nytimes.com/services/xml/rss/nyt/Economy.xml":                                                                 ("New York Times — Economy", "Global Wire"),
+    "https://news.google.com/rss/search?q=site:reuters.com+africa+economy&hl=en-US&gl=US&ceid=US:en":                          ("Reuters — Africa Economy", "Global Wire"),
+    "https://news.google.com/rss/search?q=site:reuters.com+Tanzania&hl=en-US&gl=US&ceid=US:en":                                ("Reuters — Tanzania", "Global Wire"),
+
+    "https://www.imf.org/en/News/rss":                                                                                         ("IMF — News", "Multilateral"),
+    "https://www.imf.org/en/Blogs/rss":                                                                                        ("IMF — Blogs", "Multilateral"),
+    "https://feeds.worldbank.org/worldbank/all":                                                                               ("World Bank", "Multilateral"),
+    "https://www.afdb.org/en/rss/news":                                                                                        ("African Development Bank", "Multilateral"),
+
+    "https://allafrica.com/tools/headlines/rdf/tanzania/headlines.rdf":                                                        ("AllAfrica — Tanzania", "Africa Aggregator"),
+    "https://allafrica.com/tools/headlines/rdf/eastafrica/headlines.rdf":                                                      ("AllAfrica — East Africa", "Africa Aggregator"),
+    "https://allafrica.com/tools/headlines/rdf/economy/headlines.rdf":                                                         ("AllAfrica — Economy", "Africa Aggregator"),
+
+    "https://www.thecitizen.co.tz/tanzania/rss.xml":                                                                           ("The Citizen Tanzania", "Tanzania Local"),
+    "https://dailynews.co.tz/rss/":                                                                                            ("Daily News Tanzania", "Tanzania Local"),
+    "https://ippmedia.com/rss.xml":                                                                                            ("IPP Media Tanzania", "Tanzania Local"),
+
+    "https://www.theeastafrican.co.ke/tea/rss":                                                                                ("The East African", "East Africa Regional"),
+    "https://businessdailyafrica.com/rss":                                                                                     ("Business Daily Africa", "East Africa Regional"),
+    "https://nation.africa/rss":                                                                                               ("Nation Africa", "East Africa Regional"),
+
+    "https://news.google.com/rss/search?q=Tanzania+economy+shilling&hl=en-US&gl=US&ceid=US:en":                                ("Tanzania Monitor — Economy & Shilling", "Tanzania Monitor"),
+    "https://news.google.com/rss/search?q=Tanzania+inflation+%22Bank+of+Tanzania%22&hl=en-US&gl=US&ceid=US:en":                ("Tanzania Monitor — Inflation & BOT", "Tanzania Monitor"),
+    "https://news.google.com/rss/search?q=Tanzania+%22natural+gas%22+gold&hl=en-US&gl=US&ceid=US:en":                          ("Tanzania Monitor — Gas & Gold", "Tanzania Monitor"),
+
+    "https://news.google.com/rss/search?q=%22East+Africa%22+banking+EAC&hl=en-US&gl=US&ceid=US:en":                            ("EAC Monitor — Banking", "EAC Monitor"),
+    "https://news.google.com/rss/search?q=Kenya+%22central+bank%22+%22interest+rate%22&hl=en-US&gl=US&ceid=US:en":             ("EAC Central Banks — Kenya", "EAC Monitor"),
+    "https://news.google.com/rss/search?q=Uganda+%22central+bank%22+%22interest+rate%22&hl=en-US&gl=US&ceid=US:en":            ("EAC Central Banks — Uganda", "EAC Monitor"),
+
+    "https://news.google.com/rss/search?q=site:ft.com+africa+economy&hl=en-US&gl=US&ceid=US:en":                               ("Financial Times", "Financial Media"),
+    "https://news.google.com/rss/search?q=site:bloomberg.com+africa+economy&hl=en-US&gl=US&ceid=US:en":                        ("Bloomberg", "Financial Media"),
+}
+
 
 def _get_label(url: str) -> str:
-    if "bbc"                 in url: return "BBC News"
-    if "nytimes"             in url: return "New York Times"
-    if "reuters"             in url: return "Reuters"
-    if "worldbank"           in url: return "World Bank"
-    if "imf.org"             in url: return "IMF"
-    if "afdb.org"            in url: return "African Development Bank"
-    if "allafrica.com"       in url: return "AllAfrica"
-    if "thecitizen"          in url: return "The Citizen Tanzania"
-    if "dailynews.co.tz"     in url: return "Daily News Tanzania"
-    if "ippmedia"            in url: return "IPP Media Tanzania"
-    if "theeastafrican"      in url: return "The East African"
-    if "businessdailyafrica" in url: return "Business Daily Africa"
-    if "nation.africa"       in url: return "Nation Africa"
-    if "bloomberg"           in url: return "Bloomberg"
-    if "ft.com"              in url: return "Financial Times"
-    if "Tanzania" in url and "news.google.com" in url: return "Tanzania News Monitor"
-    if ("East+Africa" in url or "EAC" in url) and "news.google.com" in url: return "EAC Monitor"
-    if ("Kenya" in url or "Uganda" in url) and "news.google.com" in url: return "EAC Central Banks"
+    if url in _FEED_INFO:
+        return _FEED_INFO[url][0]
     return url.split("/")[2]
 
 
 def _get_group(url: str) -> str:
-    if "bbc" in url or "nytimes" in url or "reuters" in url:
-        return "Global Wire"
-    if "worldbank" in url or "imf.org" in url or "afdb.org" in url:
-        return "Multilateral"
-    if "allafrica.com" in url:
-        return "Africa Aggregator"
-    if "thecitizen" in url or "dailynews.co.tz" in url or "ippmedia" in url:
-        return "Tanzania Local"
-    if "theeastafrican" in url or "businessdailyafrica" in url or "nation.africa" in url:
-        return "East Africa Regional"
-    if "bloomberg" in url or "ft.com" in url:
-        return "Financial Media"
-    if "Tanzania" in url:
-        return "Tanzania Monitor"
-    if "East+Africa" in url or "EAC" in url:
-        return "EAC Monitor"
-    if "Kenya" in url or "Uganda" in url:
-        return "EAC Central Banks"
+    if url in _FEED_INFO:
+        return _FEED_INFO[url][1]
     return "Other"
 
 
 def init_feeds() -> None:
-    """Seed feed_config from FEEDS list. Safe to call on every startup — skips existing rows."""
+    """Reconcile feed_config with settings.FEEDS: insert new URLs, refresh the
+    label/group of existing ones, and drop rows for URLs no longer configured.
+    Safe to call on every startup — never touches the enabled flag of existing rows."""
     conn = connect_db()
     cur = conn.cursor()
     for url in FEEDS:
+        label = _get_label(url)
+        group = _get_group(url)
         if IS_POSTGRES:
             cur.execute(
                 "INSERT INTO feed_config (url, label, group_name, enabled) VALUES (%s, %s, %s, 1)"
-                " ON CONFLICT (url) DO NOTHING",
-                (url, _get_label(url), _get_group(url)),
+                " ON CONFLICT (url) DO UPDATE SET label = EXCLUDED.label, group_name = EXCLUDED.group_name",
+                (url, label, group),
             )
         else:
-            cur.execute(
-                "INSERT OR IGNORE INTO feed_config (url, label, group_name, enabled) VALUES (%s, %s, %s, 1)",
-                (url, _get_label(url), _get_group(url)),
-            )
+            cur.execute("SELECT id FROM feed_config WHERE url = %s", (url,))
+            if cur.fetchone():
+                cur.execute(
+                    "UPDATE feed_config SET label = %s, group_name = %s WHERE url = %s",
+                    (label, group, url),
+                )
+            else:
+                cur.execute(
+                    "INSERT INTO feed_config (url, label, group_name, enabled) VALUES (%s, %s, %s, 1)",
+                    (url, label, group),
+                )
+
+    placeholders = ", ".join(["%s"] * len(FEEDS))
+    cur.execute(f"DELETE FROM feed_config WHERE url NOT IN ({placeholders})", FEEDS)
+
     conn.commit()
     conn.close()
 
