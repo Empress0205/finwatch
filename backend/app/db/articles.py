@@ -5,7 +5,7 @@ API_COLS = [
     "id", "title", "link", "source", "published_time", "collected_time",
     "summary", "severity_level", "risk_category", "confidence_score",
     "tags", "tanzania_relevance", "africa_relevance", "transmission_channel", "reviewed", "sentiment",
-    "key_insights", "economic_impact", "extraction_failed",
+    "key_insights", "economic_impact", "extraction_failed", "used_fallback_classifier",
 ]
 
 
@@ -57,12 +57,28 @@ def get_unsummarized_articles(limit=10):
     return results
 
 
+def get_fallback_classified_articles(limit=10):
+    """Articles the crude keyword classifier had to handle because every AI
+    service failed at the time — periodically retried since most such
+    failures are transient (rate limit, brief outage)."""
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT id, title, link FROM articles WHERE used_fallback_classifier = 1 "
+        "ORDER BY collected_time ASC LIMIT %s",
+        (limit,)
+    )
+    results = cursor.fetchall()
+    conn.close()
+    return results
+
+
 def update_article_summary(article_id, summary, severity_level=None,
                            risk_category=None, confidence_score=None,
                            tags=None, tanzania_relevance=None, africa_relevance=None,
                            transmission_channel=None, sentiment=None,
                            key_insights=None, economic_impact=None,
-                           extraction_failed=False):
+                           extraction_failed=False, used_fallback_classifier=False):
     conn = connect_db()
     cursor = conn.cursor()
     tags_json = json.dumps(tags) if isinstance(tags, list) else (tags or "[]")
@@ -80,11 +96,13 @@ def update_article_summary(article_id, summary, severity_level=None,
             sentiment             = COALESCE(%s, sentiment),
             key_insights          = COALESCE(%s, key_insights),
             economic_impact       = COALESCE(%s, economic_impact),
-            extraction_failed     = %s
+            extraction_failed     = %s,
+            used_fallback_classifier = %s
         WHERE id = %s
     """, (summary, severity_level, risk_category, confidence_score,
           tags_json, tanzania_relevance, africa_relevance, transmission_channel, sentiment,
-          key_insights_json, economic_impact, int(bool(extraction_failed)), article_id))
+          key_insights_json, economic_impact, int(bool(extraction_failed)),
+          int(bool(used_fallback_classifier)), article_id))
     conn.commit()
     conn.close()
 

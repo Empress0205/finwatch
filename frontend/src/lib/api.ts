@@ -31,6 +31,7 @@ export interface ApiArticle {
   key_insights?: string[];
   economic_impact?: string;
   extraction_failed?: boolean | number;
+  used_fallback_classifier?: boolean | number;
 }
 
 export type ReportScope      = "east_africa" | "africa" | "global";

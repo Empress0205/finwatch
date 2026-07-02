@@ -9,10 +9,15 @@ import time
 
 from ai.summarization.prompts import ANALYSIS_PROMPT
 from ai.summarization.groq_client import call_groq
+from ai.summarization.gemini_client import call_gemini
 from ai.summarization.ollama_client import call_ollama
 from ai.classification.classifier import classify_by_keywords
 from collectors.websites.extractor import resolve_google_news_link, extract_article_text
-from app.db.articles import get_unsummarized_articles, update_article_summary
+from app.db.articles import get_unsummarized_articles, get_fallback_classified_articles, update_article_summary
+
+# Pause between AI calls when working through a batch, so a burst of
+# reprocessing (e.g. a bulk reset) doesn't trip rate limits on Groq/Gemini.
+_BATCH_PACING_SECONDS = 1.5
 
 
 _GARBAGE = ("URL Source:", "consent.google.com", "Title: http", "just a moment")
@@ -57,17 +62,23 @@ def _non_article_result(title: str) -> dict:
 
 def summarize_article(article_text: str, title: str = "") -> dict | None:
     """
-    Groq → Ollama → keyword classifier fallback chain.
-    Skips LLM calls when content is garbage, too short, or not a real article.
+    Groq → Gemini → Ollama → keyword classifier fallback chain.
+    Skips AI calls when content is garbage, too short, or not a real article.
 
-    Every returned dict includes "extraction_failed": True only when scraping
-    genuinely produced nothing usable (so the UI can tell "this source can't be
-    scraped" apart from "not yet analyzed" or "processed with real content").
+    Every returned dict includes:
+    - "extraction_failed": True only when scraping genuinely produced nothing
+      usable (so the UI can tell "this source can't be scraped" apart from
+      "not yet analyzed" or "processed with real content").
+    - "used_fallback_classifier": True only when real content existed but
+      every AI service failed to process it, so the crude keyword classifier
+      had to stand in (so the UI can flag these as needing a second look,
+      and the scheduler can retry them later).
     """
     if _is_boilerplate_title(title):
         print("  Boilerplate/non-article title — skipping classification")
         result = _non_article_result(title)
         result["extraction_failed"] = False
+        result["used_fallback_classifier"] = False
         return result
 
     if not _is_real_content(article_text):
@@ -76,6 +87,7 @@ def summarize_article(article_text: str, title: str = "") -> dict | None:
         # just get truncated into the summary. Title-only fallback instead.
         result = classify_by_keywords(title, "")
         result["extraction_failed"] = True
+        result["used_fallback_classifier"] = False
         return result
 
     prompt = ANALYSIS_PROMPT.format(article_text=article_text[:4000])
@@ -83,27 +95,42 @@ def summarize_article(article_text: str, title: str = "") -> dict | None:
     result = call_groq(prompt)
     if result:
         result["extraction_failed"] = False
+        result["used_fallback_classifier"] = False
+        return result
+
+    print("  Groq failed — trying Gemini...")
+    result = call_gemini(prompt)
+    if result:
+        result["extraction_failed"] = False
+        result["used_fallback_classifier"] = False
         return result
 
     print("  Falling back to Ollama...")
     result = call_ollama(prompt)
     if result:
         result["extraction_failed"] = False
+        result["used_fallback_classifier"] = False
         return result
 
-    print("  Both LLMs failed — using keyword classifier")
+    print("  All AI services failed — using keyword classifier")
     result = classify_by_keywords(title, article_text)
     result["extraction_failed"] = False
+    result["used_fallback_classifier"] = True
     return result
 
 
 def process_articles():
+    # New articles first, then a small batch of previously fallback-classified
+    # ones for a retry — most AI failures are transient, so revisiting these
+    # periodically usually replaces the crude keyword classification with a
+    # real one within a day or two.
     articles = get_unsummarized_articles(limit=50)
-    if not articles:
+    retry_articles = get_fallback_classified_articles(limit=10)
+    if not articles and not retry_articles:
         print("No new articles to summarize.")
         return
 
-    for article_id, title, link in articles:
+    for article_id, title, link in [*articles, *retry_articles]:
         print(f"\nProcessing: {title}")
 
         real_link = resolve_google_news_link(link)
@@ -131,7 +158,9 @@ def process_articles():
             key_insights=result.get("key_insights"),
             economic_impact=result.get("economic_impact"),
             extraction_failed=result.get("extraction_failed", False),
+            used_fallback_classifier=result.get("used_fallback_classifier", False),
         )
+        time.sleep(_BATCH_PACING_SECONDS)
         print(f"  Saved: [{result.get('severity_level','?').upper()}] "
               f"{result.get('risk_category','?')} — {title}")
 
