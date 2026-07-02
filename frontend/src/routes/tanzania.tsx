@@ -3,12 +3,13 @@ import { useMemo, useState, useEffect } from "react";
 import { AppLayout } from "@/components/finwatch/AppLayout";
 import {
   MapPin, AlertTriangle, Globe, Activity, TrendingUp,
-  ChevronLeft, ChevronRight, ExternalLink, CheckCircle2, Database, Zap, Search, X,
+  ChevronLeft, ChevronRight, ExternalLink, CheckCircle2, Database, Zap,
   ArrowUp, ArrowDown, Minus, Check, Loader2,
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts";
 import { useChartTheme } from "@/components/finwatch/ChartCard";
 import { useArticles, useDashboardStats, useMarkReviewed } from "@/hooks/useNewsData";
+import { useSearchContext } from "@/lib/search-context";
 import { relativeTime } from "@/lib/api";
 
 export const Route = createFileRoute("/tanzania")({
@@ -124,8 +125,7 @@ function TanzaniaPage() {
   const currentYear = new Date().getFullYear().toString();
   const [dateFrom, setDateFrom]   = useState(`${currentYear}-01-01`);
   const [dateTo, setDateTo]       = useState("");
-  const [searchInput, setSearchInput] = useState("");
-  const [search, setSearch]       = useState("");
+  const { debounced: search, setResultCount } = useSearchContext();
 
   const { data, isLoading } = useArticles({
     tanzania_relevance_min: 60,
@@ -136,11 +136,10 @@ function TanzaniaPage() {
   });
   const { data: statsData } = useDashboardStats();
 
-  // Debounce free-text search so we don't refetch on every keystroke
+  // Report result count back to the shared header search box
   useEffect(() => {
-    const id = setTimeout(() => setSearch(searchInput.trim()), 400);
-    return () => clearTimeout(id);
-  }, [searchInput]);
+    if (search && data) setResultCount(data.total);
+  }, [search, data, setResultCount]);
 
   const articles = useMemo(() => data?.articles ?? [], [data?.articles]);
 
@@ -505,27 +504,8 @@ function TanzaniaPage() {
             )}
           </div>
 
-          {/* Search + Date Range */}
+          {/* Date Range — free-text search lives in the header search box */}
           <div className="flex flex-wrap items-center gap-2 mb-3">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
-              <input
-                type="text"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search title or summary…"
-                className="w-full pl-8 pr-8 py-1.5 text-[11px] font-mono rounded-xl border border-border bg-card focus:outline-none focus:border-[#c9a227]/50"
-              />
-              {searchInput && (
-                <button
-                  onClick={() => setSearchInput("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                  aria-label="Clear search"
-                >
-                  <X className="size-3.5" />
-                </button>
-              )}
-            </div>
             <label className="flex items-center gap-1.5 text-[10px] font-mono text-muted-foreground">
               From
               <input
