@@ -1,0 +1,28 @@
+name: One-time Reclassify of Fallback-Classified Articles
+
+on:
+  workflow_dispatch:
+
+jobs:
+  reclassify:
+    name: Reset historically fallback-classified articles in production
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Count before, run reclassify, count after
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: 92.5.113.120
+          username: ubuntu
+          key: ${{ secrets.ORACLE_SSH_KEY }}
+          script: |
+            set -e
+            echo "=== Before ==="
+            docker exec finwatch-postgres psql -U finwatch -d finwatch -c "SELECT COUNT(*) FROM articles WHERE transmission_channel = '' AND confidence_score IN (30,42,50,62) AND summary IS NOT NULL;"
+
+            echo "=== Running reclassify script ==="
+            docker exec finwatch-api python /app/backend/reclassify_fallback_articles.py
+
+            echo "=== After ==="
+            docker exec finwatch-postgres psql -U finwatch -d finwatch -c "SELECT COUNT(*) FROM articles WHERE transmission_channel = '' AND confidence_score IN (30,42,50,62) AND summary IS NOT NULL;"
+            docker exec finwatch-postgres psql -U finwatch -d finwatch -c "SELECT COUNT(*) FROM articles WHERE summary IS NULL;"
