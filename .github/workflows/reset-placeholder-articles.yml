@@ -1,0 +1,28 @@
+name: One-time Reset of Placeholder-Echo Articles
+
+on:
+  workflow_dispatch:
+
+jobs:
+  reset:
+    name: Reset placeholder/boilerplate articles in production
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Run reset script inside API container
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: 92.5.113.120
+          username: ubuntu
+          key: ${{ secrets.ORACLE_SSH_KEY }}
+          script: |
+            docker exec finwatch-api python /app/backend/reset_placeholder_articles.py
+
+      - name: Verify unsummarized count after reset
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: 92.5.113.120
+          username: ubuntu
+          key: ${{ secrets.ORACLE_SSH_KEY }}
+          script: |
+            docker exec finwatch-postgres psql -U finwatch -d finwatch -c "SELECT COUNT(*) FROM articles WHERE summary IS NULL;"
