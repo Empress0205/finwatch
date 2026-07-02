@@ -1,0 +1,28 @@
+name: One-time Delete of Failed-Scrape Articles
+
+on:
+  workflow_dispatch:
+
+jobs:
+  delete:
+    name: Delete garbage-summary articles from production
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Count before, run delete, count after
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: 92.5.113.120
+          username: ubuntu
+          key: ${{ secrets.ORACLE_SSH_KEY }}
+          script: |
+            set -e
+            echo "=== Before ==="
+            docker exec finwatch-postgres psql -U finwatch -d finwatch -c "SELECT COUNT(*) FROM articles WHERE summary ILIKE '%URL Source:%';"
+
+            echo "=== Running delete script ==="
+            docker exec finwatch-api python /app/backend/delete_garbage_articles.py
+
+            echo "=== After ==="
+            docker exec finwatch-postgres psql -U finwatch -d finwatch -c "SELECT COUNT(*) FROM articles WHERE summary ILIKE '%URL Source:%';"
+            docker exec finwatch-postgres psql -U finwatch -d finwatch -c "SELECT COUNT(*) FROM articles;"
