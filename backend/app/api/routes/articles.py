@@ -12,7 +12,7 @@ def get_articles(
     date_from: Optional[str] = Query(None),
     date_to: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
-    limit: int = Query(20, ge=1, le=500),
+    limit: int = Query(20, ge=1, le=5000),
     offset: int = Query(0, ge=0),
     tanzania_relevance_min: Optional[int] = Query(None, ge=0, le=100),
     published_after: Optional[str] = Query(None),

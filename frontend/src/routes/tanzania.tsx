@@ -123,7 +123,7 @@ function TanzaniaPage() {
 
   const { data, isLoading } = useArticles({
     tanzania_relevance_min: 60,
-    limit: 500,
+    limit: 5000,
     published_after: publishedAfter,
   });
   const { data: statsData } = useDashboardStats();
@@ -312,7 +312,7 @@ function TanzaniaPage() {
               />
               <MiniStatCard
                 label="Tanzania-Relevant"
-                value={articles.length.toLocaleString()}
+                value={(data?.total ?? articles.length).toLocaleString()}
                 sub={`published in ${currentYear}`}
                 accent="#c9a227"
                 icon={MapPin}
