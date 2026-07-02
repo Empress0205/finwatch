@@ -638,7 +638,12 @@ function TanzaniaPage() {
                               </div>
                             )}
 
-                            {article.summary === null ? (
+                            {article.extraction_failed ? (
+                              <div className="text-[11px] font-mono uppercase tracking-wider text-amber-500/70 italic">
+                                Content could not be scraped from this source — this outlet
+                                may require a paid scraping API to read
+                              </div>
+                            ) : article.summary === null ? (
                               <div className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground/50 italic">
                                 Not yet analyzed — queued for AI review
                               </div>

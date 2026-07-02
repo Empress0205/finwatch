@@ -105,6 +105,7 @@ def migrate_db():
         ("sentiment",            "TEXT DEFAULT 'neutral'"),
         ("key_insights",         "TEXT DEFAULT '[]'"),
         ("economic_impact",      "TEXT DEFAULT ''"),
+        ("extraction_failed",    "INTEGER DEFAULT 0"),
     ]
     for col_name, col_def in new_columns:
         if IS_POSTGRES:

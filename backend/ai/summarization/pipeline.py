@@ -59,28 +59,42 @@ def summarize_article(article_text: str, title: str = "") -> dict | None:
     """
     Groq → Ollama → keyword classifier fallback chain.
     Skips LLM calls when content is garbage, too short, or not a real article.
+
+    Every returned dict includes "extraction_failed": True only when scraping
+    genuinely produced nothing usable (so the UI can tell "this source can't be
+    scraped" apart from "not yet analyzed" or "processed with real content").
     """
     if _is_boilerplate_title(title):
         print("  Boilerplate/non-article title — skipping classification")
-        return _non_article_result(title)
+        result = _non_article_result(title)
+        result["extraction_failed"] = False
+        return result
 
     if not _is_real_content(article_text):
         print("  No real content — using keyword classifier")
-        return classify_by_keywords(title, article_text or "")
+        # Don't hand the garbage/failed-fetch text to the classifier — it would
+        # just get truncated into the summary. Title-only fallback instead.
+        result = classify_by_keywords(title, "")
+        result["extraction_failed"] = True
+        return result
 
     prompt = ANALYSIS_PROMPT.format(article_text=article_text[:4000])
 
     result = call_groq(prompt)
     if result:
+        result["extraction_failed"] = False
         return result
 
     print("  Falling back to Ollama...")
     result = call_ollama(prompt)
     if result:
+        result["extraction_failed"] = False
         return result
 
     print("  Both LLMs failed — using keyword classifier")
-    return classify_by_keywords(title, article_text)
+    result = classify_by_keywords(title, article_text)
+    result["extraction_failed"] = False
+    return result
 
 
 def process_articles():
@@ -116,6 +130,7 @@ def process_articles():
             sentiment=result.get("sentiment"),
             key_insights=result.get("key_insights"),
             economic_impact=result.get("economic_impact"),
+            extraction_failed=result.get("extraction_failed", False),
         )
         print(f"  Saved: [{result.get('severity_level','?').upper()}] "
               f"{result.get('risk_category','?')} — {title}")

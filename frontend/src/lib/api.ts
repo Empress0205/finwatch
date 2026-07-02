@@ -30,6 +30,7 @@ export interface ApiArticle {
   sentiment?: "positive" | "neutral" | "negative";
   key_insights?: string[];
   economic_impact?: string;
+  extraction_failed?: boolean | number;
 }
 
 export type ReportScope      = "east_africa" | "africa" | "global";

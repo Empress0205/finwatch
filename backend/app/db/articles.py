@@ -5,7 +5,7 @@ API_COLS = [
     "id", "title", "link", "source", "published_time", "collected_time",
     "summary", "severity_level", "risk_category", "confidence_score",
     "tags", "tanzania_relevance", "africa_relevance", "transmission_channel", "reviewed", "sentiment",
-    "key_insights", "economic_impact",
+    "key_insights", "economic_impact", "extraction_failed",
 ]
 
 
@@ -61,7 +61,8 @@ def update_article_summary(article_id, summary, severity_level=None,
                            risk_category=None, confidence_score=None,
                            tags=None, tanzania_relevance=None, africa_relevance=None,
                            transmission_channel=None, sentiment=None,
-                           key_insights=None, economic_impact=None):
+                           key_insights=None, economic_impact=None,
+                           extraction_failed=False):
     conn = connect_db()
     cursor = conn.cursor()
     tags_json = json.dumps(tags) if isinstance(tags, list) else (tags or "[]")
@@ -78,11 +79,12 @@ def update_article_summary(article_id, summary, severity_level=None,
             transmission_channel  = COALESCE(%s, transmission_channel),
             sentiment             = COALESCE(%s, sentiment),
             key_insights          = COALESCE(%s, key_insights),
-            economic_impact       = COALESCE(%s, economic_impact)
+            economic_impact       = COALESCE(%s, economic_impact),
+            extraction_failed     = %s
         WHERE id = %s
     """, (summary, severity_level, risk_category, confidence_score,
           tags_json, tanzania_relevance, africa_relevance, transmission_channel, sentiment,
-          key_insights_json, economic_impact, article_id))
+          key_insights_json, economic_impact, int(bool(extraction_failed)), article_id))
     conn.commit()
     conn.close()
 
