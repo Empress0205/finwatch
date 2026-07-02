@@ -2,10 +2,16 @@ from app.config.settings import RISK_CATEGORIES
 
 SYSTEM_PROMPT = "You are a senior economic analyst specializing in East African financial markets and the Bank of Tanzania. You produce structured risk assessments for BoT policymakers. Be precise, conservative, and evidence-based."
 
-ANALYSIS_PROMPT = """Analyze the following article and return ONLY a valid JSON object — no markdown, no explanation, no text before or after.
+# Example values shown in the JSON schema below. Kept as named constants so
+# parser.py can detect an LLM echoing them back verbatim instead of generating
+# real content.
+PLACEHOLDER_SUMMARY = "3-5 sentence factual summary"
+PLACEHOLDER_CHANNEL = "e.g. Oil Price → Import Costs → CPI → Consumer Spending"
+
+_ANALYSIS_PROMPT_TEMPLATE = """Analyze the following article and return ONLY a valid JSON object — no markdown, no explanation, no text before or after.
 
 {{
-  "summary": "3-5 sentence factual summary",
+  "summary": "%s",
   "key_insights": ["insight 1", "insight 2", "insight 3"],
   "economic_impact": "One paragraph on economic impact for Tanzania/East Africa",
   "statistics": ["key number 1", "key number 2"],
@@ -15,7 +21,7 @@ ANALYSIS_PROMPT = """Analyze the following article and return ONLY a valid JSON 
   "tags": ["tag1", "tag2"],
   "tanzania_relevance": 0,
   "africa_relevance": 0,
-  "transmission_channel": "e.g. Oil Price → Import Costs → CPI → Consumer Spending",
+  "transmission_channel": "%s",
   "sentiment": "positive|neutral|negative"
 }}
 
@@ -61,3 +67,5 @@ AFRICA RELEVANCE (0-100):
 
 ARTICLE:
 {article_text}"""
+
+ANALYSIS_PROMPT = _ANALYSIS_PROMPT_TEMPLATE % (PLACEHOLDER_SUMMARY, PLACEHOLDER_CHANNEL)

@@ -17,6 +17,14 @@ from app.db.articles import get_unsummarized_articles, update_article_summary
 
 _GARBAGE = ("URL Source:", "consent.google.com", "Title: http", "just a moment")
 
+# Academic/publication front-matter titles (common in IMF eLibrary RSS entries)
+# that are real, well-formed text but not news articles — never risk-worthy.
+_BOILERPLATE_TITLES = (
+    "front matter", "back matter", "table of contents", "editorial board",
+    "author index", "list of figures", "list of tables", "list of abbreviations",
+    "copyright page", "title page",
+)
+
 
 def _is_real_content(text: str) -> bool:
     if not text or len(text.strip()) < 80:
@@ -24,11 +32,38 @@ def _is_real_content(text: str) -> bool:
     return not any(marker.lower() in text.lower() for marker in _GARBAGE)
 
 
+def _is_boilerplate_title(title: str) -> bool:
+    t = (title or "").strip().lower()
+    return any(t.startswith(p) for p in _BOILERPLATE_TITLES)
+
+
+def _non_article_result(title: str) -> dict:
+    """Fixed low-relevance result for non-article entries — skips both LLM and keyword classifier."""
+    return {
+        "summary":              title,
+        "key_insights":         [],
+        "economic_impact":      "",
+        "statistics":           [],
+        "severity_level":       "info",
+        "risk_category":        "Macro",
+        "confidence_score":     0,
+        "tags":                 [],
+        "tanzania_relevance":   0,
+        "africa_relevance":     0,
+        "transmission_channel": "",
+        "sentiment":            "neutral",
+    }
+
+
 def summarize_article(article_text: str, title: str = "") -> dict | None:
     """
     Groq → Ollama → keyword classifier fallback chain.
-    Skips LLM calls when content is garbage or too short.
+    Skips LLM calls when content is garbage, too short, or not a real article.
     """
+    if _is_boilerplate_title(title):
+        print("  Boilerplate/non-article title — skipping classification")
+        return _non_article_result(title)
+
     if not _is_real_content(article_text):
         print("  No real content — using keyword classifier")
         return classify_by_keywords(title, article_text or "")

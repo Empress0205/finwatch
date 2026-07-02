@@ -1,0 +1,39 @@
+"""
+One-shot cleanup: clear the summary for articles whose stored summary/channel
+is an LLM-echoed prompt placeholder, or whose title is academic front-matter
+boilerplate — so the fixed summarization pipeline reprocesses them from scratch.
+
+Usage (run against whichever DB DATABASE_URL points at, or local SQLite if unset):
+    python reset_placeholder_articles.py
+"""
+from app.db.connection import connect_db
+from ai.summarization.prompts import PLACEHOLDER_SUMMARY
+from ai.summarization.pipeline import _BOILERPLATE_TITLES
+
+
+def reset_bad_articles():
+    conn = connect_db()
+    cur = conn.cursor()
+
+    cur.execute(
+        "UPDATE articles SET summary = NULL WHERE summary = %s OR LOWER(transmission_channel) LIKE %s",
+        (PLACEHOLDER_SUMMARY, "e.g.%"),
+    )
+    placeholder_count = cur.rowcount
+    conn.commit()
+
+    boilerplate_count = 0
+    for prefix in _BOILERPLATE_TITLES:
+        cur.execute(
+            "UPDATE articles SET summary = NULL WHERE summary IS NOT NULL AND LOWER(title) LIKE %s",
+            (f"{prefix}%",),
+        )
+        boilerplate_count += cur.rowcount
+    conn.commit()
+    conn.close()
+
+    print(f"Reset {placeholder_count} placeholder-echo rows and {boilerplate_count} boilerplate-title rows for reprocessing.")
+
+
+if __name__ == "__main__":
+    reset_bad_articles()

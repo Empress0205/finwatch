@@ -1,5 +1,6 @@
 import json
 from app.config.settings import RISK_CATEGORIES
+from ai.summarization.prompts import PLACEHOLDER_SUMMARY
 
 
 def parse_llm_json(raw: str) -> dict:
@@ -28,6 +29,8 @@ def parse_llm_json(raw: str) -> dict:
 
     if not isinstance(result["summary"], str):
         result["summary"] = str(result["summary"]) if result["summary"] else ""
+    if result["summary"].strip() == PLACEHOLDER_SUMMARY:
+        raise ValueError("LLM echoed the prompt's placeholder summary instead of generating one")
 
     if not isinstance(result["severity_level"], str):
         result["severity_level"] = "info"
@@ -49,6 +52,11 @@ def parse_llm_json(raw: str) -> dict:
 
     if not isinstance(result["transmission_channel"], str):
         result["transmission_channel"] = ""
+    elif result["transmission_channel"].strip().lower().startswith("e.g."):
+        # Catches both a full echo of the placeholder and a partial echo where
+        # the model kept the "e.g." framing but customized the rest.
+        raise ValueError("LLM echoed the prompt's placeholder transmission_channel prefix instead of generating one")
+
     if not isinstance(result["tags"], list):
         result["tags"] = []
 
