@@ -134,6 +134,15 @@ def migrate_db():
             END $$;
         """)
         conn.commit()
+
+    # Indexes for the columns every list/filter query scans or sorts by —
+    # without these, every /articles, /alerts, and Tanzania Insights request
+    # does a full table scan. CREATE INDEX IF NOT EXISTS is identical in
+    # SQLite and Postgres, so no IS_POSTGRES branching needed here.
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_articles_published_time ON articles (published_time)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_articles_tanzania_relevance ON articles (tanzania_relevance)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_articles_severity_reviewed ON articles (severity_level, reviewed)")
+    conn.commit()
     conn.close()
 
 
