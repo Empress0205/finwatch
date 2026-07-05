@@ -38,10 +38,6 @@ const SEV_LABEL: Record<string, string> = {
   info:     "Info",
 };
 
-const SEV_WEIGHT: Record<string, number> = {
-  critical: 4, high: 3, medium: 2, low: 1, info: 0,
-};
-
 const THREATS_PER_PAGE = 10;
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
@@ -199,12 +195,13 @@ function TanzaniaPage() {
     [channelMap],
   );
 
-  // Threats: sorted → filtered by active pills → paginated
+  // Threats: sorted newest-first (by published time, falling back to collected time) → filtered by active pills → paginated
   const sortedThreats = useMemo(
     () =>
       [...articles].sort((a, b) => {
-        const sw = (SEV_WEIGHT[b.severity_level] ?? 0) - (SEV_WEIGHT[a.severity_level] ?? 0);
-        return sw !== 0 ? sw : (b.confidence_score ?? 0) - (a.confidence_score ?? 0);
+        const at = a.published_time ?? a.collected_time ?? "";
+        const bt = b.published_time ?? b.collected_time ?? "";
+        return bt.localeCompare(at);
       }),
     [articles],
   );
