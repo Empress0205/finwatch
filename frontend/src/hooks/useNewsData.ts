@@ -20,10 +20,10 @@ export function useArticle(id: number) {
   });
 }
 
-export function useAlerts(limit = 20, offset = 0, search = "", reviewed?: number) {
+export function useAlerts(limit = 20, offset = 0, search = "", reviewed?: number, severity?: string, dateFrom?: string) {
   return useQuery({
-    queryKey: ["alerts", limit, offset, search, reviewed],
-    queryFn: () => api.getAlerts(limit, offset, search, reviewed),
+    queryKey: ["alerts", limit, offset, search, reviewed, severity, dateFrom],
+    queryFn: () => api.getAlerts(limit, offset, search, reviewed, severity, dateFrom),
     staleTime: 30_000,
     retry: 1,
   });

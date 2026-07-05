@@ -229,7 +229,7 @@ def api_get_article_by_id(article_id: int):
     return _row_to_dict(row, API_COLS) if row else None
 
 
-def api_get_alerts(limit=20, offset=0, search=None, reviewed=None):
+def api_get_alerts(limit=20, offset=0, search=None, reviewed=None, severity=None, date_from=None):
     conn = connect_db()
     cursor = conn.cursor()
     where = "WHERE severity_level IN ('critical', 'high')"
@@ -237,6 +237,12 @@ def api_get_alerts(limit=20, offset=0, search=None, reviewed=None):
     if reviewed is not None:
         where += " AND reviewed = %s"
         params.append(reviewed)
+    if severity:
+        where += " AND severity_level = %s"
+        params.append(severity)
+    if date_from:
+        where += " AND collected_time >= %s"
+        params.append(date_from)
     if search:
         where += " AND (title LIKE %s OR summary LIKE %s)"
         params.extend([f"%{search}%", f"%{search}%"])

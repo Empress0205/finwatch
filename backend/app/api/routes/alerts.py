@@ -16,8 +16,11 @@ def get_alerts(
     offset: int = Query(0, ge=0),
     search: Optional[str] = Query(None),
     reviewed: Optional[int] = Query(None, ge=0, le=1),
+    severity: Optional[str] = Query(None),
+    date_from: Optional[str] = Query(None),
 ):
-    return api_get_alerts(limit=limit, offset=offset, search=search, reviewed=reviewed)
+    return api_get_alerts(limit=limit, offset=offset, search=search, reviewed=reviewed,
+                           severity=severity, date_from=date_from)
 
 
 @router.patch("/alerts/{alert_id}/review")

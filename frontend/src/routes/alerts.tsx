@@ -1,132 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
-import { AppLayout, Card, SeverityBadge } from "@/components/finwatch/AppLayout";
-import { Clock, CheckCircle2, ChevronRight, ChevronLeft, Shield, ExternalLink } from "lucide-react";
+import { AppLayout, Card } from "@/components/finwatch/AppLayout";
+import { ChevronRight, ChevronLeft, Calendar } from "lucide-react";
 import { useAlerts, useAlertsCounts, useDashboardStats, useMarkReviewed } from "@/hooks/useNewsData";
 import { useSearchContext } from "@/lib/search-context";
-import { relativeTime, type ApiArticle } from "@/lib/api";
+import { type ApiArticle } from "@/lib/api";
+import { FilterPill, ThreatCard, type Sev } from "@/components/finwatch/ThreatCard";
 
 export const Route = createFileRoute("/alerts")({
   component: AlertsPage,
   head: () => ({ meta: [{ title: "Alerts - Bank of Tanzania" }] }),
 });
 
-const ACCENT: Record<string, string> = {
-  critical: "#ef4444",
-  high:     "#f97316",
-  medium:   "#eab308",
-  low:      "#6366f1",
-  info:     "#6b7280",
-};
-
-const LABEL: Record<string, string> = {
-  critical: "CRITICAL",
-  high:     "HIGH",
-  medium:   "MEDIUM",
-  low:      "LOW",
-  info:     "INFO",
-};
-
 type Tab = "pending" | "reviewed" | "all";
-
-function AlertCard({
-  article,
-  reviewed,
-  onMarkReviewed,
-  isPending,
-}: {
-  article: ApiArticle;
-  reviewed: boolean;
-  onMarkReviewed: () => void;
-  isPending?: boolean;
-}) {
-  const level  = article.severity_level ?? "info";
-  const color  = ACCENT[level] ?? ACCENT.info;
-  const label  = LABEL[level] ?? "INFO";
-  const time   = relativeTime(article.collected_time);
-  const alertId = `ALT-${article.id}`;
-
-  return (
-    <Card className="overflow-hidden hover:border-[#ffffff15] transition-colors">
-      <div className="p-6">
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <SeverityBadge level={level as "critical" | "high" | "medium" | "low"}>{label}</SeverityBadge>
-            <span
-              className="text-[9px] font-mono font-bold tracking-widest rounded-lg border px-2.5 py-1"
-              style={{ color, borderColor: `${color}40`, background: `${color}10` }}
-            >
-              {(article.risk_category ?? "MACRO").toUpperCase()}
-            </span>
-            <span className="text-[9px] font-mono text-muted-foreground/40">{alertId}</span>
-          </div>
-          <div className="flex items-center gap-3 shrink-0">
-            {reviewed && (
-              <span className="flex items-center gap-1.5 text-[9.5px] font-mono font-medium text-emerald-500">
-                <Shield className="size-3" /> REVIEWED
-              </span>
-            )}
-            <span className="flex items-center gap-1.5 text-[10px] font-mono text-muted-foreground">
-              <Clock className="size-3" /> {time}
-            </span>
-          </div>
-        </div>
-
-        {/* Content */}
-        <h3 className="text-[14px] font-semibold text-foreground leading-snug">{article.title}</h3>
-        {article.summary && (
-          <p className="mt-2 text-[12.5px] text-muted-foreground leading-relaxed">
-            {article.summary.slice(0, 280)}{article.summary.length > 280 ? "…" : ""}
-          </p>
-        )}
-
-        {article.transmission_channel && (
-          <p className="mt-2 text-[11px] font-mono text-muted-foreground/60 italic">
-            {article.transmission_channel}
-          </p>
-        )}
-
-        <div className="mt-3 flex gap-3 text-[11px] text-muted-foreground font-mono">
-          {article.source && <span>{article.source}</span>}
-          {article.tanzania_relevance != null && (
-            <span>TZ relevance: {article.tanzania_relevance}%</span>
-          )}
-          {article.confidence_score != null && (
-            <span>Confidence: {article.confidence_score}%</span>
-          )}
-        </div>
-
-        {/* Actions */}
-        <div className="mt-5 flex items-center gap-3">
-          {!reviewed && (
-            <button
-              onClick={onMarkReviewed}
-              disabled={isPending}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[10.5px] font-mono font-semibold border border-border bg-card hover:bg-accent hover:border-foreground/20 transition-all uppercase tracking-wide disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <CheckCircle2 className="size-3.5" />
-              {isPending ? "Saving…" : "Mark Reviewed"}
-            </button>
-          )}
-          {article.link && (
-            <a
-              href={article.link}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-[10.5px] font-mono font-semibold text-[#c9a227] hover:bg-[#c9a227]/10 border border-transparent hover:border-[#c9a227]/20 transition-all uppercase tracking-wide"
-            >
-              <ExternalLink className="size-3.5" /> View Source
-            </a>
-          )}
-          <button className="ml-auto flex items-center gap-1 text-[9.5px] font-mono text-muted-foreground/50 hover:text-muted-foreground transition-colors uppercase tracking-wider">
-            Escalate <ChevronRight className="size-3" />
-          </button>
-        </div>
-      </div>
-    </Card>
-  );
-}
 
 const PAGE_SIZE = 10;
 
@@ -136,18 +22,37 @@ const TAB_CONFIG: { key: Tab; label: string }[] = [
   { key: "all",      label: "All" },
 ];
 
+const DATE_RANGES = [
+  { label: "24h", hours: 24 },
+  { label: "7d", hours: 7 * 24 },
+  { label: "30d", hours: 30 * 24 },
+  { label: "All Time", hours: null },
+] as const;
+
+function toDateFrom(hours: number | null): string | undefined {
+  if (!hours) return undefined;
+  const d = new Date(Date.now() - hours * 3_600_000);
+  return d.toISOString().replace("T", " ").slice(0, 19);
+}
+
 function AlertsPage() {
   const { debounced: searchQuery, setResultCount } = useSearchContext();
-  const [page, setPage]         = useState(0);
+  const [page, setPage]           = useState(0);
   const [activeTab, setActiveTab] = useState<Tab>("pending");
+  const [filterSev, setFilterSev] = useState<Sev | null>(null);
+  const [dateRange, setDateRange] = useState<(typeof DATE_RANGES)[number]["label"]>("All Time");
 
   // Derive the reviewed filter value for the API
   const reviewedFilter = activeTab === "pending" ? 0 : activeTab === "reviewed" ? 1 : undefined;
+  const selectedRange = DATE_RANGES.find((r) => r.label === dateRange) ?? DATE_RANGES[3];
 
-  // Reset to first page when search or tab changes
-  useEffect(() => { setPage(0); }, [searchQuery, activeTab]);
+  // Reset to first page when search, tab, or filters change
+  useEffect(() => { setPage(0); }, [searchQuery, activeTab, filterSev, dateRange]);
 
-  const { data, isLoading, isError } = useAlerts(PAGE_SIZE, page * PAGE_SIZE, searchQuery, reviewedFilter);
+  const { data, isLoading, isError } = useAlerts(
+    PAGE_SIZE, page * PAGE_SIZE, searchQuery, reviewedFilter,
+    filterSev ?? undefined, toDateFrom(selectedRange.hours),
+  );
   const { data: counts }             = useAlertsCounts();
   const { data: statsData }          = useDashboardStats();
   const { mutate: markReviewed, isPending: isMarkingReviewed, variables: reviewingId } = useMarkReviewed();
@@ -219,7 +124,7 @@ function AlertsPage() {
       </div>
 
       {/* Filter tabs */}
-      <div className="flex flex-wrap gap-2 mb-5">
+      <div className="flex flex-wrap gap-2 mb-3">
         {TAB_CONFIG.map((tab) => {
           const active = activeTab === tab.key;
           const count  = tabCounts[tab.key];
@@ -246,6 +151,34 @@ function AlertsPage() {
             </button>
           );
         })}
+      </div>
+
+      {/* Severity filter */}
+      <div className="flex flex-wrap gap-2 mb-3">
+        <FilterPill label="All Severity" active={filterSev === null} onClick={() => setFilterSev(null)} />
+        <FilterPill label="Critical" active={filterSev === "critical"} color="#ef4444" onClick={() => setFilterSev(filterSev === "critical" ? null : "critical")} />
+        <FilterPill label="High" active={filterSev === "high"} color="#f97316" onClick={() => setFilterSev(filterSev === "high" ? null : "high")} />
+      </div>
+
+      {/* Date range */}
+      <div className="mb-5 flex items-center gap-2">
+        <Calendar size={13} className="text-muted-foreground" />
+        <span className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">Range:</span>
+        <div className="flex gap-1">
+          {DATE_RANGES.map((r) => (
+            <button
+              key={r.label}
+              onClick={() => setDateRange(r.label)}
+              className={`px-2.5 py-1 rounded-xl text-[11px] font-mono font-bold transition-colors ${
+                dateRange === r.label
+                  ? "bg-[#c9a227] text-black"
+                  : "border border-border bg-card text-muted-foreground hover:bg-muted/50"
+              }`}
+            >
+              {r.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Loading skeletons */}
@@ -277,6 +210,8 @@ function AlertsPage() {
             <span className="text-[12px] mt-1">
               {searchQuery
                 ? "Try a different search term."
+                : filterSev || dateRange !== "All Time"
+                ? "Try a wider date range or different severity filter."
                 : activeTab === "reviewed"
                 ? "Mark alerts as reviewed to see them here."
                 : "No critical or high alerts in the database."}
@@ -288,13 +223,15 @@ function AlertsPage() {
       {/* Alert list */}
       {!isLoading && !isError && alerts.length > 0 && (
         <div className="space-y-4">
-          {alerts.map((a) => (
-            <AlertCard
+          {alerts.map((a, idx) => (
+            <ThreatCard
               key={a.id}
               article={a}
-              reviewed={Boolean(a.reviewed)}
+              index={page * PAGE_SIZE + idx + 1}
+              labelPrefix="Alert"
+              showChannel={false}
               onMarkReviewed={() => markReviewed(a.id)}
-              isPending={isMarkingReviewed && reviewingId === a.id}
+              isMarkReviewedPending={isMarkingReviewed && reviewingId === a.id}
             />
           ))}
         </div>

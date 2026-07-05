@@ -192,12 +192,14 @@ export const api = {
   getArticle: (id: number) =>
     get<ApiArticle>(`/articles/${id}`),
 
-  getAlerts: (limit = 20, offset = 0, search = "", reviewed?: number) =>
+  getAlerts: (limit = 20, offset = 0, search = "", reviewed?: number, severity?: string, dateFrom?: string) =>
     get<AlertsResponse>("/alerts", {
       limit,
       offset,
       ...(search ? { search } : {}),
       ...(reviewed !== undefined ? { reviewed } : {}),
+      ...(severity ? { severity } : {}),
+      ...(dateFrom ? { date_from: dateFrom } : {}),
     }),
 
   getAlertsCounts: () =>
@@ -263,6 +265,14 @@ export function relativeTime(dateStr: string): string {
   if (diffH < 24) return `${diffH}h ago`;
   const diffD = Math.floor(diffH / 24);
   return `${diffD}d ago`;
+}
+
+/** Format a DB datetime string as an exact human-readable date. */
+export function formatPubDate(dateStr: string): string {
+  if (!dateStr) return "";
+  const d = new Date(dateStr.replace(" ", "T"));
+  if (isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
 /** Map severity_level to the border color CSS variable name. */
