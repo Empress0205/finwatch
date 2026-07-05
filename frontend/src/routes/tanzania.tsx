@@ -664,7 +664,7 @@ function TanzaniaPage() {
                               >
                                 TZ REL {article.tanzania_relevance}
                               </span>
-                              {article.used_fallback_classifier && (
+                              {Boolean(article.used_fallback_classifier) && (
                                 <span
                                   className="px-2 py-0.5 text-[9px] font-mono font-bold uppercase tracking-wider border rounded-lg bg-amber-500/10 border-amber-500/30 text-amber-500"
                                   title="The real AI was unavailable when this was processed, so a crude keyword-based backup classified it instead. It will be automatically retried."
