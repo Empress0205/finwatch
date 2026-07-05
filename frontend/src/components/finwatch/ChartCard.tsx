@@ -224,6 +224,7 @@ export const BarChartCard = ({
             tick={{ fontSize: 10, fill: axis, fontFamily: "JetBrains Mono, monospace" }}
             axisLine={false}
             tickLine={false}
+            interval="preserveStartEnd"
             label={{
               value: "Month",
               position: "insideBottom",
