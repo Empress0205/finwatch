@@ -695,23 +695,21 @@ function TanzaniaPage() {
                             >
                               {article.severity_level}
                             </span>
-                            {(article.severity_level === "critical" || article.severity_level === "high") && (
-                              article.reviewed ? (
-                                <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[9px] font-mono font-bold uppercase tracking-wider bg-[#22c55e]/10 text-[#22c55e]">
-                                  <Check className="size-3" /> Reviewed
-                                </div>
-                              ) : (
-                                <button
-                                  onClick={() => markReviewed.mutate(article.id)}
-                                  disabled={markReviewed.isPending && markReviewed.variables === article.id}
-                                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[9px] font-mono font-bold uppercase tracking-wider border border-border hover:bg-muted/50 disabled:opacity-50 transition-colors"
-                                >
-                                  {markReviewed.isPending && markReviewed.variables === article.id
-                                    ? <Loader2 className="size-3 animate-spin" />
-                                    : <Check className="size-3" />}
-                                  Mark Reviewed
-                                </button>
-                              )
+                            {article.reviewed ? (
+                              <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[9px] font-mono font-bold uppercase tracking-wider bg-[#22c55e]/10 text-[#22c55e]">
+                                <Check className="size-3" /> Reviewed
+                              </div>
+                            ) : (
+                              <button
+                                onClick={() => markReviewed.mutate(article.id)}
+                                disabled={markReviewed.isPending && markReviewed.variables === article.id}
+                                className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[9px] font-mono font-bold uppercase tracking-wider border border-border hover:bg-muted/50 disabled:opacity-50 transition-colors"
+                              >
+                                {markReviewed.isPending && markReviewed.variables === article.id
+                                  ? <Loader2 className="size-3 animate-spin" />
+                                  : <Check className="size-3" />}
+                                Mark Reviewed
+                              </button>
                             )}
                           </div>
                         </div>

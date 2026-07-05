@@ -24,5 +24,5 @@ def get_alerts(
 def review_alert(alert_id: int):
     ok = mark_article_reviewed(alert_id)
     if not ok:
-        raise HTTPException(status_code=404, detail="Alert not found or not a high-risk article")
+        raise HTTPException(status_code=404, detail="Article not found")
     return {"id": alert_id, "reviewed": True}

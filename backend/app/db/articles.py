@@ -275,7 +275,7 @@ def mark_article_reviewed(article_id: int) -> bool:
     conn = connect_db()
     cursor = conn.cursor()
     cursor.execute(
-        "UPDATE articles SET reviewed = 1 WHERE id = %s AND severity_level IN ('critical', 'high')",
+        "UPDATE articles SET reviewed = 1 WHERE id = %s",
         (article_id,)
     )
     updated = cursor.rowcount > 0
