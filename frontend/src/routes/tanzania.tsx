@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState, useEffect } from "react";
 import { AppLayout } from "@/components/finwatch/AppLayout";
 import {
-  MapPin, AlertTriangle, Globe, Activity, TrendingUp, Calendar,
+  MapPin, AlertTriangle, Activity, TrendingUp, Calendar,
   ChevronLeft, ChevronRight, ExternalLink, CheckCircle2, Database, Zap,
   ArrowUp, ArrowDown, Minus, Check, Loader2,
 } from "lucide-react";
@@ -272,19 +272,6 @@ function TanzaniaPage() {
   return (
     <AppLayout title="Tanzania Impact">
       <div className="space-y-6 w-full max-w-5xl mx-auto pb-10">
-
-        {/* ── Header ─────────────────────────────────────────────────────── */}
-        <div className="mb-4">
-          <div className="flex items-center gap-3 mb-1">
-            <Globe className="size-5" style={{ color: "#f97316" }} />
-            <h1 className="text-[17px] font-bold text-foreground">
-              Tanzania-Specific Impact Intelligence
-            </h1>
-          </div>
-          <p className="text-[12px] text-muted-foreground ml-8">
-            Global event mapping to domestic financial system effects — live from pipeline
-          </p>
-        </div>
 
         {/* ── Regional Watch Notice ───────────────────────────────────────── */}
         {!isLoading && (criticalCount > 0 || highCount > 0) && (
