@@ -252,8 +252,7 @@ def api_get_alerts(limit=20, offset=0, search=None, reviewed=None, severity=None
     cursor.execute(f"""
         SELECT {', '.join(API_COLS)} FROM articles {where}
         ORDER BY reviewed ASC,
-                 CASE severity_level WHEN 'critical' THEN 1 ELSE 2 END,
-                 collected_time DESC
+                 COALESCE(published_time, collected_time) DESC
         LIMIT %s OFFSET %s
     """, params + [limit, offset])
     rows = cursor.fetchall()
