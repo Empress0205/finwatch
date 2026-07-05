@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState, useEffect } from "react";
 import { AppLayout } from "@/components/finwatch/AppLayout";
 import {
-  MapPin, AlertTriangle, Globe, Activity, TrendingUp,
+  MapPin, AlertTriangle, Globe, Activity, TrendingUp, Calendar,
   ChevronLeft, ChevronRight, ExternalLink, CheckCircle2, Database, Zap,
   ArrowUp, ArrowDown, Minus, Check, Loader2,
 } from "lucide-react";
@@ -37,6 +37,19 @@ const SEV_LABEL: Record<string, string> = {
   low:      "Low",
   info:     "Info",
 };
+
+const DATE_RANGES = [
+  { label: "24h", hours: 24 },
+  { label: "7d", hours: 7 * 24 },
+  { label: "30d", hours: 30 * 24 },
+  { label: "All Time", hours: null },
+] as const;
+
+function toDateFrom(hours: number | null): string | undefined {
+  if (!hours) return undefined;
+  const d = new Date(Date.now() - hours * 3_600_000);
+  return d.toISOString().replace("T", " ").slice(0, 19);
+}
 
 const THREATS_PER_PAGE = 10;
 
@@ -114,20 +127,16 @@ function TanzaniaPage() {
   const chartTheme = useChartTheme();
   const [threatPage, setThreatPage]     = useState(0);
   const [filterSev, setFilterSev]       = useState<Sev | null>(null);
-  const [filterChannel, setFilterChannel] = useState<string | null>(null);
-  const [hideReviewed, setHideReviewed] = useState(false);
+  const [dateRange, setDateRange]       = useState<(typeof DATE_RANGES)[number]["label"]>("All Time");
   const markReviewed = useMarkReviewed();
 
-  const currentYear = new Date().getFullYear().toString();
-  const [dateFrom, setDateFrom]   = useState(`${currentYear}-01-01`);
-  const [dateTo, setDateTo]       = useState("");
+  const selectedRange = DATE_RANGES.find((r) => r.label === dateRange) ?? DATE_RANGES[3];
   const { debounced: search, setResultCount } = useSearchContext();
 
   const { data, isLoading } = useArticles({
     tanzania_relevance_min: 60,
     limit: 5000,
-    date_from: dateFrom || undefined,
-    date_to: dateTo || undefined,
+    date_from: toDateFrom(selectedRange.hours),
     search: search || undefined,
   });
   const { data: statsData } = useDashboardStats();
@@ -139,7 +148,7 @@ function TanzaniaPage() {
 
   const articles = useMemo(() => data?.articles ?? [], [data?.articles]);
 
-  const rangeLabel = dateTo ? `${dateFrom} to ${dateTo}` : `since ${dateFrom}`;
+  const rangeLabel = dateRange === "All Time" ? "all time" : `in the last ${dateRange}`;
 
   const uniqueSources = useMemo(
     () => new Set(articles.map((a) => a.source).filter(Boolean)).size,
@@ -195,10 +204,12 @@ function TanzaniaPage() {
     [channelMap],
   );
 
-  // Threats: sorted newest-first (by published time, falling back to collected time) → filtered by active pills → paginated
+  // Threats: unresolved first (unreviewed before reviewed), newest-first within each group → filtered by severity → paginated
   const sortedThreats = useMemo(
     () =>
       [...articles].sort((a, b) => {
+        const rw = Number(a.reviewed ?? 0) - Number(b.reviewed ?? 0);
+        if (rw !== 0) return rw;
         const at = a.published_time ?? a.collected_time ?? "";
         const bt = b.published_time ?? b.collected_time ?? "";
         return bt.localeCompare(at);
@@ -207,18 +218,12 @@ function TanzaniaPage() {
   );
 
   const filteredThreats = useMemo(
-    () =>
-      sortedThreats.filter(
-        (a) =>
-          (!filterSev || a.severity_level === filterSev) &&
-          (!filterChannel || (a.transmission_channel || "General") === filterChannel) &&
-          (!hideReviewed || !a.reviewed),
-      ),
-    [sortedThreats, filterSev, filterChannel, hideReviewed],
+    () => sortedThreats.filter((a) => !filterSev || a.severity_level === filterSev),
+    [sortedThreats, filterSev],
   );
 
   // Reset to page 0 whenever filters change
-  useEffect(() => { setThreatPage(0); }, [filterSev, filterChannel, hideReviewed, dateFrom, dateTo, search]);
+  useEffect(() => { setThreatPage(0); }, [filterSev, dateRange, search]);
 
   const totalThreatPages = Math.ceil(filteredThreats.length / THREATS_PER_PAGE);
   const threatsPage = filteredThreats.slice(
@@ -501,72 +506,44 @@ function TanzaniaPage() {
             )}
           </div>
 
-          {/* Date Range — free-text search lives in the header search box */}
-          <div className="flex flex-wrap items-center gap-2 mb-3">
-            <label className="flex items-center gap-1.5 text-[10px] font-mono text-muted-foreground">
-              From
-              <input
-                type="date"
-                value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
-                className="px-2 py-1.5 text-[11px] font-mono rounded-xl border border-border bg-card focus:outline-none focus:border-[#c9a227]/50"
-              />
-            </label>
-            <label className="flex items-center gap-1.5 text-[10px] font-mono text-muted-foreground">
-              To
-              <input
-                type="date"
-                value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
-                className="px-2 py-1.5 text-[11px] font-mono rounded-xl border border-border bg-card focus:outline-none focus:border-[#c9a227]/50"
-              />
-            </label>
+          {/* Date range — free-text search lives in the header search box */}
+          <div className="mb-3 flex items-center gap-2">
+            <Calendar size={13} className="text-muted-foreground" />
+            <span className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">Range:</span>
+            <div className="flex gap-1">
+              {DATE_RANGES.map((r) => (
+                <button
+                  key={r.label}
+                  onClick={() => setDateRange(r.label)}
+                  className={`px-2.5 py-1 rounded-xl text-[11px] font-mono font-bold transition-colors ${
+                    dateRange === r.label
+                      ? "bg-[#c9a227] text-black"
+                      : "border border-border bg-card text-muted-foreground hover:bg-muted/50"
+                  }`}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {/* Filter Pills */}
+          {/* Severity Filter */}
           {!isLoading && articles.length > 0 && (
-            <div className="space-y-2 mb-4">
-              {/* Severity */}
-              <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 mb-4">
+              <FilterPill
+                label="All Severity"
+                active={filterSev === null}
+                onClick={() => setFilterSev(null)}
+              />
+              {SEV_ORDER.filter((s) => sevBreakdown.find((b) => b.sev === s)?.count ?? 0 > 0).map((s) => (
                 <FilterPill
-                  label="All Severity"
-                  active={filterSev === null}
-                  onClick={() => setFilterSev(null)}
+                  key={s}
+                  label={SEV_LABEL[s]}
+                  active={filterSev === s}
+                  color={SEV_COLOR[s]}
+                  onClick={() => setFilterSev(filterSev === s ? null : s)}
                 />
-                {SEV_ORDER.filter((s) => sevBreakdown.find((b) => b.sev === s)?.count ?? 0 > 0).map((s) => (
-                  <FilterPill
-                    key={s}
-                    label={SEV_LABEL[s]}
-                    active={filterSev === s}
-                    color={SEV_COLOR[s]}
-                    onClick={() => setFilterSev(filterSev === s ? null : s)}
-                  />
-                ))}
-              </div>
-              {/* Channel */}
-              {topChannels.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  <FilterPill
-                    label="All Channels"
-                    active={filterChannel === null}
-                    onClick={() => setFilterChannel(null)}
-                  />
-                  {topChannels.slice(0, 5).map(([ch]) => (
-                    <FilterPill
-                      key={ch}
-                      label={ch}
-                      active={filterChannel === ch}
-                      onClick={() => setFilterChannel(filterChannel === ch ? null : ch)}
-                    />
-                  ))}
-                  <FilterPill
-                    label="Hide Reviewed"
-                    active={hideReviewed}
-                    color="#22c55e"
-                    onClick={() => setHideReviewed((v) => !v)}
-                  />
-                </div>
-              )}
+              ))}
             </div>
           )}
 
@@ -578,7 +555,7 @@ function TanzaniaPage() {
             </div>
           ) : threatsPage.length === 0 ? (
             <div className="bg-card border border-border rounded-3xl p-10 text-center text-[12px] text-muted-foreground">
-              {filterSev || filterChannel
+              {filterSev
                 ? "No articles match the selected filters"
                 : "No Tanzania-relevant articles detected yet"}
             </div>
@@ -711,8 +688,6 @@ function TanzaniaPage() {
                             </div>
                           </div>
 
-                          {/* Severity + confidence box — kept visually distinct so a reader
-                              doesn't read "80% / CRITICAL" as one fused "80% chance of critical" signal */}
                           <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border px-6 py-4 bg-muted/30 min-w-[120px]">
                             <span
                               className="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold uppercase tracking-widest"
@@ -720,14 +695,6 @@ function TanzaniaPage() {
                             >
                               {article.severity_level}
                             </span>
-                            <div className="text-center">
-                              <div className="text-[22px] font-bold font-mono tabular-nums leading-none text-foreground">
-                                {Math.round(article.confidence_score ?? 0)}%
-                              </div>
-                              <div className="mt-1 text-[8.5px] font-mono uppercase tracking-widest text-muted-foreground">
-                                AI Confidence
-                              </div>
-                            </div>
                             {(article.severity_level === "critical" || article.severity_level === "high") && (
                               article.reviewed ? (
                                 <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[9px] font-mono font-bold uppercase tracking-wider bg-[#22c55e]/10 text-[#22c55e]">
