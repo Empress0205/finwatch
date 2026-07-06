@@ -321,6 +321,10 @@ function TanzaniaPage() {
                     <>
                       <ArrowUp className="size-3" /> New activity
                     </>
+                  ) : weekDelta.pct > 100 ? (
+                    // Beyond +100% a percentage misleads more than it informs —
+                    // show a multiplier instead ("4.4× last week")
+                    <><ArrowUp className="size-3" /> {(thisWeekCount / weekDelta.lastWeekCount).toFixed(1).replace(/\.0$/, "")}× last week</>
                   ) : weekDelta.pct > 0 ? (
                     <><ArrowUp className="size-3" /> {weekDelta.pct}% vs last week</>
                   ) : weekDelta.pct < 0 ? (
