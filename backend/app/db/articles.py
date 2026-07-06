@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timedelta
 from app.db.connection import connect_db, IS_POSTGRES
 
 API_COLS = [
@@ -175,7 +176,7 @@ def get_articles_for_period(date_from: str, date_to: str, scope: str = "east_afr
 def api_get_articles(severity=None, category=None, date_from=None,
                      date_to=None, limit=20, offset=0, search=None,
                      tanzania_relevance_min=None, published_after=None,
-                     fields=None):
+                     fields=None, sort=None):
     conn = connect_db()
     cursor = conn.cursor()
 
@@ -209,7 +210,12 @@ def api_get_articles(severity=None, category=None, date_from=None,
     cursor.execute(count_query, params)
     total = cursor.fetchone()[0]
 
-    query += " ORDER BY published_time DESC LIMIT %s OFFSET %s"
+    if sort == "review_queue":
+        # Unreviewed first, newest first within each group (same as /alerts)
+        query += (" ORDER BY reviewed ASC,"
+                  " COALESCE(published_time, collected_time) DESC LIMIT %s OFFSET %s")
+    else:
+        query += " ORDER BY published_time DESC LIMIT %s OFFSET %s"
     params.extend([limit, offset])
     cursor.execute(query, params)
     rows = cursor.fetchall()
@@ -220,6 +226,86 @@ def api_get_articles(severity=None, category=None, date_from=None,
         "total": total,
         "limit": limit,
         "offset": offset,
+    }
+
+
+def api_get_article_stats(tanzania_relevance_min=None, date_from=None, search=None):
+    """Aggregates for dashboard pages, computed in SQL so clients don't have
+    to download every matching article. Mirrors api_get_articles filters."""
+    conn = connect_db()
+    cursor = conn.cursor()
+
+    where = "WHERE 1=1"
+    params: list = []
+    if tanzania_relevance_min is not None:
+        where += " AND tanzania_relevance >= %s"
+        params.append(tanzania_relevance_min)
+    if date_from:
+        where += " AND published_time IS NOT NULL AND published_time >= %s"
+        params.append(date_from)
+    if search:
+        where += " AND (title LIKE %s OR summary LIKE %s)"
+        params.extend([f"%{search}%", f"%{search}%"])
+
+    day = "SUBSTR(published_time, 1, 10)"  # published_time is TEXT 'YYYY-MM-DD HH:MM:SS'
+    today = datetime.utcnow()
+    week_ago = (today - timedelta(days=7)).strftime("%Y-%m-%d")
+    two_weeks_ago = (today - timedelta(days=14)).strftime("%Y-%m-%d")
+    month_ago = (today - timedelta(days=31)).strftime("%Y-%m-%d")
+
+    cursor.execute(f"""
+        SELECT COUNT(*),
+               COUNT(DISTINCT source),
+               SUM(CASE WHEN {day} >= %s THEN 1 ELSE 0 END),
+               SUM(CASE WHEN {day} >= %s AND {day} < %s THEN 1 ELSE 0 END)
+        FROM articles {where}
+    """, [week_ago, two_weeks_ago, week_ago] + params)
+    total, unique_sources, this_week, last_week = cursor.fetchone()
+
+    cursor.execute(
+        f"SELECT severity_level, COUNT(*) FROM articles {where} GROUP BY severity_level",
+        params)
+    severity_counts = {row[0] or "info": row[1] for row in cursor.fetchall()}
+
+    cursor.execute(f"""
+        SELECT risk_category, COUNT(*) AS n FROM articles {where}
+        GROUP BY risk_category ORDER BY n DESC LIMIT 1
+    """, params)
+    top_row = cursor.fetchone()
+    top_risk_category = (top_row[0] or "Macro") if top_row else None
+
+    sev_rank = ("CASE severity_level WHEN 'critical' THEN 0 WHEN 'high' THEN 1 "
+                "WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END")
+    cursor.execute(f"""
+        SELECT COALESCE(NULLIF(transmission_channel, ''), 'General') AS channel,
+               COUNT(*) AS n, MIN({sev_rank}) AS top_rank
+        FROM articles {where}
+        GROUP BY COALESCE(NULLIF(transmission_channel, ''), 'General')
+        ORDER BY n DESC LIMIT 6
+    """, params)
+    rank_to_sev = ["critical", "high", "medium", "low", "info"]
+    channels = [
+        {"channel": row[0], "count": row[1], "top_severity": rank_to_sev[row[2]]}
+        for row in cursor.fetchall()
+    ]
+
+    cursor.execute(f"""
+        SELECT {day} AS d, COUNT(*) FROM articles {where}
+          AND published_time >= %s
+        GROUP BY {day} ORDER BY d
+    """, params + [month_ago])
+    daily_counts = [{"date": row[0], "count": row[1]} for row in cursor.fetchall()]
+
+    conn.close()
+    return {
+        "total": total or 0,
+        "unique_sources": unique_sources or 0,
+        "this_week": this_week or 0,
+        "last_week": last_week or 0,
+        "severity_counts": severity_counts,
+        "top_risk_category": top_risk_category,
+        "channels": channels,
+        "daily_counts": daily_counts,
     }
 
 

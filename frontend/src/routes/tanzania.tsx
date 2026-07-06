@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts";
 import { useChartTheme } from "@/components/finwatch/ChartCard";
-import { useArticles, useDashboardStats, useMarkReviewed } from "@/hooks/useNewsData";
+import { useArticles, useArticleStats, useDashboardStats, useMarkReviewed } from "@/hooks/useNewsData";
 import { useSearchContext } from "@/lib/search-context";
 import { SEV_ORDER, SEV_COLOR, SEV_LABEL, type Sev, FilterPill, ThreatCard } from "@/components/finwatch/ThreatCard";
 
@@ -82,144 +82,90 @@ function TanzaniaPage() {
   const selectedRange = DATE_RANGES.find((r) => r.label === dateRange) ?? DATE_RANGES[3];
   const { debounced: search, setResultCount } = useSearchContext();
 
-  const { data, isLoading } = useArticles({
+  // Aggregates (counts, breakdowns, trend) are computed by the database —
+  // the page no longer downloads every matching article.
+  const { data: stats, isLoading } = useArticleStats({
     tanzania_relevance_min: 60,
-    limit: 5000,
     date_from: toDateFrom(selectedRange.hours),
     search: search || undefined,
-    // Stats/charts only need the small fields; the visible ThreatCards
-    // fetch their own summary/insights per article.
-    fields: "compact",
+  });
+
+  // Just the 10 threats on the current page, pre-sorted by the server
+  const { data: threatsData, isLoading: threatsLoading } = useArticles({
+    tanzania_relevance_min: 60,
+    limit: THREATS_PER_PAGE,
+    offset: threatPage * THREATS_PER_PAGE,
+    severity: filterSev ?? undefined,
+    date_from: toDateFrom(selectedRange.hours),
+    search: search || undefined,
+    sort: "review_queue",
   });
   const { data: statsData } = useDashboardStats();
 
   // Report result count back to the shared header search box
   useEffect(() => {
-    if (search && data) setResultCount(data.total);
-  }, [search, data, setResultCount]);
+    if (search && stats) setResultCount(stats.total);
+  }, [search, stats, setResultCount]);
 
-  const articles = useMemo(() => data?.articles ?? [], [data?.articles]);
+  const totalArticles = stats?.total ?? 0;
 
   const rangeLabel = dateRange === "All Time" ? "all time" : `in the last ${dateRange}`;
 
-  const uniqueSources = useMemo(
-    () => new Set(articles.map((a) => a.source).filter(Boolean)).size,
-    [articles],
-  );
-
-  const thisWeekCount = useMemo(() => {
-    const cutoff = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
-    return articles.filter((a) => (a.published_time ?? "").slice(0, 10) >= cutoff).length;
-  }, [articles]);
+  const uniqueSources = stats?.unique_sources ?? 0;
+  const thisWeekCount = stats?.this_week ?? 0;
 
   // Week-over-week delta for the 30-Day Activity Trend chart
   const weekDelta = useMemo(() => {
-    const now = Date.now();
-    const cutoffThisWeek = new Date(now - 7 * 86400000).toISOString().slice(0, 10);
-    const cutoffLastWeek = new Date(now - 14 * 86400000).toISOString().slice(0, 10);
-    let lastWeekCount = 0;
-    articles.forEach((a) => {
-      const d = (a.published_time ?? "").slice(0, 10);
-      if (d >= cutoffLastWeek && d < cutoffThisWeek) lastWeekCount++;
-    });
+    const lastWeekCount = stats?.last_week ?? 0;
     if (lastWeekCount === 0) return thisWeekCount > 0 ? { pct: null, lastWeekCount } : { pct: 0, lastWeekCount };
     const pct = Math.round(((thisWeekCount - lastWeekCount) / lastWeekCount) * 100);
     return { pct, lastWeekCount };
-  }, [articles, thisWeekCount]);
+  }, [stats?.last_week, thisWeekCount]);
 
-  const topRiskCategory = useMemo(() => {
-    const counts: Record<string, number> = {};
-    articles.forEach((a) => {
-      const cat = a.risk_category || "Macro";
-      counts[cat] = (counts[cat] ?? 0) + 1;
-    });
-    const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
-    return top ? top[0] : "—";
-  }, [articles]);
+  const topRiskCategory = stats?.top_risk_category ?? "—";
 
-  // Transmission channels
-  const channelMap = useMemo(() => {
-    const map: Record<string, { count: number; topSev: Sev }> = {};
-    articles.forEach((a) => {
-      const ch = a.transmission_channel || "General";
-      if (!map[ch]) map[ch] = { count: 0, topSev: "info" };
-      map[ch].count++;
-      const cur = SEV_ORDER.indexOf(a.severity_level as Sev);
-      const top = SEV_ORDER.indexOf(map[ch].topSev);
-      if (cur !== -1 && (top === -1 || cur < top)) map[ch].topSev = a.severity_level as Sev;
-    });
-    return map;
-  }, [articles]);
-
+  // Transmission channels (top 6, with the worst severity seen per channel)
   const topChannels = useMemo(
-    () => Object.entries(channelMap).sort((a, b) => b[1].count - a[1].count).slice(0, 6),
-    [channelMap],
-  );
-
-  // Threats: unresolved first (unreviewed before reviewed), newest-first within each group → filtered by severity → paginated
-  const sortedThreats = useMemo(
-    () =>
-      [...articles].sort((a, b) => {
-        const rw = Number(a.reviewed ?? 0) - Number(b.reviewed ?? 0);
-        if (rw !== 0) return rw;
-        const at = a.published_time ?? a.collected_time ?? "";
-        const bt = b.published_time ?? b.collected_time ?? "";
-        return bt.localeCompare(at);
-      }),
-    [articles],
-  );
-
-  const filteredThreats = useMemo(
-    () => sortedThreats.filter((a) => !filterSev || a.severity_level === filterSev),
-    [sortedThreats, filterSev],
+    () => (stats?.channels ?? []).map((c) => [c.channel, { count: c.count, topSev: c.top_severity as Sev }] as const),
+    [stats?.channels],
   );
 
   // Reset to page 0 whenever filters change
   useEffect(() => { setThreatPage(0); }, [filterSev, dateRange, search]);
 
-  const totalThreatPages = Math.ceil(filteredThreats.length / THREATS_PER_PAGE);
-  const threatsPage = filteredThreats.slice(
-    threatPage * THREATS_PER_PAGE,
-    (threatPage + 1) * THREATS_PER_PAGE,
-  );
+  const filteredTotal = threatsData?.total ?? 0;
+  const totalThreatPages = Math.ceil(filteredTotal / THREATS_PER_PAGE);
+  const threatsPage = threatsData?.articles ?? [];
 
   // Severity breakdown
   const sevBreakdown = useMemo(() => {
-    const counts: Record<string, number> = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
-    articles.forEach((a) => {
-      const s = a.severity_level || "info";
-      if (s in counts) counts[s]++;
-    });
-    const max = Math.max(...Object.values(counts), 1);
+    const counts = stats?.severity_counts ?? {};
+    const max = Math.max(...SEV_ORDER.map((s) => counts[s] ?? 0), 1);
     return SEV_ORDER.map((sev) => ({
       sev,
-      count: counts[sev],
-      pct: Math.round((counts[sev] / max) * 100),
+      count: counts[sev] ?? 0,
+      pct: Math.round(((counts[sev] ?? 0) / max) * 100),
     }));
-  }, [articles]);
+  }, [stats?.severity_counts]);
 
   // 30-day trend using published_time
   const trendData = useMemo(() => {
+    const countsByDate = new Map((stats?.daily_counts ?? []).map((d) => [d.date, d.count]));
     const eatNow = new Date(Date.now() + 3 * 3600 * 1000);
-    const days = Array.from({ length: 30 }, (_, i) => {
+    return Array.from({ length: 30 }, (_, i) => {
       const d = new Date(eatNow.getTime() - (29 - i) * 86400000);
+      const date = d.toISOString().slice(0, 10);
       return {
-        date:  d.toISOString().slice(0, 10),
+        date,
         label: d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
-        count: 0,
+        count: countsByDate.get(date) ?? 0,
       };
     });
-    articles.forEach((a) => {
-      const date = (a.published_time || "").slice(0, 10);
-      const day = days.find((d) => d.date === date);
-      if (day) day.count++;
-    });
-    return days;
-  }, [articles]);
+  }, [stats?.daily_counts]);
 
-  const criticalCount = articles.filter((a) => a.severity_level === "critical").length;
-  const highCount     = articles.filter((a) => a.severity_level === "high").length;
-  const isCalm        = !isLoading && articles.length > 0 && criticalCount === 0 && highCount === 0;
+  const criticalCount = stats?.severity_counts?.critical ?? 0;
+  const highCount     = stats?.severity_counts?.high ?? 0;
+  const isCalm        = !isLoading && totalArticles > 0 && criticalCount === 0 && highCount === 0;
 
   return (
     <AppLayout title="Tanzania Impact">
@@ -264,7 +210,7 @@ function TanzaniaPage() {
               </div>
               <div className="text-[12px] text-foreground leading-relaxed">
                 No critical or high-severity Tanzania alerts {rangeLabel}.{" "}
-                {articles.length} article{articles.length !== 1 ? "s" : ""} monitored — all at medium severity or below.
+                {totalArticles} article{totalArticles !== 1 ? "s" : ""} monitored — all at medium severity or below.
               </div>
             </div>
           </div>
@@ -284,7 +230,7 @@ function TanzaniaPage() {
               />
               <MiniStatCard
                 label="Tanzania-Relevant"
-                value={(data?.total ?? articles.length).toLocaleString()}
+                value={totalArticles.toLocaleString()}
                 sub={rangeLabel}
                 accent="#c9a227"
                 icon={MapPin}
@@ -438,9 +384,9 @@ function TanzaniaPage() {
         <div>
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-[13px] font-bold text-foreground">Tanzania Threats</h2>
-            {!isLoading && filteredThreats.length > 0 && (
+            {!threatsLoading && filteredTotal > 0 && (
               <span className="text-[10px] font-mono text-muted-foreground">
-                {filteredThreats.length} of {articles.length} article{articles.length !== 1 ? "s" : ""}
+                {filteredTotal} of {totalArticles} article{totalArticles !== 1 ? "s" : ""}
               </span>
             )}
           </div>
@@ -467,7 +413,7 @@ function TanzaniaPage() {
           </div>
 
           {/* Severity Filter */}
-          {!isLoading && articles.length > 0 && (
+          {!isLoading && totalArticles > 0 && (
             <div className="flex flex-wrap gap-2 mb-4">
               <FilterPill
                 label="All Severity"
@@ -486,7 +432,7 @@ function TanzaniaPage() {
             </div>
           )}
 
-          {isLoading ? (
+          {threatsLoading ? (
             <div className="space-y-3">
               {Array.from({ length: 3 }).map((_, i) => (
                 <Skeleton key={i} className="h-36" />
@@ -528,7 +474,7 @@ function TanzaniaPage() {
                     <ChevronLeft className="size-3.5" /> Prev
                   </button>
                   <span className="text-[10px] font-mono text-muted-foreground">
-                    {threatPage * THREATS_PER_PAGE + 1}–{Math.min((threatPage + 1) * THREATS_PER_PAGE, filteredThreats.length)} of {filteredThreats.length}
+                    {threatPage * THREATS_PER_PAGE + 1}–{Math.min((threatPage + 1) * THREATS_PER_PAGE, filteredTotal)} of {filteredTotal}
                   </span>
                   <button
                     onClick={() => setThreatPage((p) => Math.min(totalThreatPages - 1, p + 1))}

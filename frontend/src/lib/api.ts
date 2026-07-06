@@ -169,6 +169,25 @@ export interface ArticlesParams {
   published_after?: string;
   // "compact" omits summary/key_insights/economic_impact from each article
   fields?: "compact";
+  // "review_queue" = unreviewed first, newest first within each group
+  sort?: "review_queue";
+}
+
+export interface ArticleStatsParams {
+  tanzania_relevance_min?: number;
+  date_from?: string;
+  search?: string;
+}
+
+export interface ArticleStats {
+  total: number;
+  unique_sources: number;
+  this_week: number;
+  last_week: number;
+  severity_counts: Record<string, number>;
+  top_risk_category: string | null;
+  channels: { channel: string; count: number; top_severity: string }[];
+  daily_counts: { date: string; count: number }[];
 }
 
 async function get<T>(path: string, params?: Record<string, string | number>): Promise<T> {
@@ -195,6 +214,9 @@ export const api = {
 
   getArticle: (id: number) =>
     get<ApiArticle>(`/articles/${id}`),
+
+  getArticleStats: (params?: ArticleStatsParams) =>
+    get<ArticleStats>("/articles/stats", params as Record<string, string | number>),
 
   getAlerts: (limit = 20, offset = 0, search = "", reviewed?: number, severity?: string, dateFrom?: string) =>
     get<AlertsResponse>("/alerts", {

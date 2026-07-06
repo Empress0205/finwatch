@@ -1,5 +1,5 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, type ArticlesParams, type ReportScope, type ReportPeriodType, type FeedConfig } from "@/lib/api";
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import { api, type ArticlesParams, type ArticleStatsParams, type ReportScope, type ReportPeriodType, type FeedConfig } from "@/lib/api";
 
 export function useArticles(params?: ArticlesParams) {
   return useQuery({
@@ -7,6 +7,18 @@ export function useArticles(params?: ArticlesParams) {
     queryFn: () => api.getArticles(params),
     staleTime: 30_000,
     retry: 1,
+    // Show the previous page while the next one loads (pagination/filters)
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useArticleStats(params?: ArticleStatsParams) {
+  return useQuery({
+    queryKey: ["article-stats", params],
+    queryFn: () => api.getArticleStats(params),
+    staleTime: 30_000,
+    retry: 1,
+    placeholderData: keepPreviousData,
   });
 }
 
