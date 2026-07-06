@@ -37,6 +37,23 @@ _FEED_INFO = {
 
     "https://news.google.com/rss/search?q=site:ft.com+africa+economy&hl=en-US&gl=US&ceid=US:en":                               ("Financial Times", "Financial Media"),
     "https://news.google.com/rss/search?q=site:bloomberg.com+africa+economy&hl=en-US&gl=US&ceid=US:en":                        ("Bloomberg", "Financial Media"),
+
+    "https://www.centralbank.go.ke/feed/":                                                                                     ("Central Bank of Kenya", "Official Sources"),
+    "https://news.google.com/rss/search?q=site:bot.go.tz&hl=en-US&gl=US&ceid=US:en":                                           ("Bank of Tanzania — Announcements", "Official Sources"),
+
+    "https://www.mining.com/feed/":                                                                                            ("Mining.com", "Commodities"),
+    "https://news.google.com/rss/search?q=%22gold+price%22&hl=en-US&gl=US&ceid=US:en":                                         ("Commodities Monitor — Gold", "Commodities"),
+
+    "https://www.aljazeera.com/xml/rss/all.xml":                                                                               ("Al Jazeera", "Global Wire"),
+    "https://reliefweb.int/updates/rss.xml?advanced-search=%28PC244%29":                                                       ("ReliefWeb — Tanzania Crises", "Multilateral"),
+
+    "https://news.google.com/rss/search?q=%22Dar+es+Salaam+Stock+Exchange%22&hl=en-US&gl=US&ceid=US:en":                       ("Tanzania Monitor — Stock Exchange", "Tanzania Monitor"),
+    "https://news.google.com/rss/search?q=Tanzania+eurobond+OR+%22public+debt%22&hl=en-US&gl=US&ceid=US:en":                   ("Tanzania Monitor — Debt & Eurobond", "Tanzania Monitor"),
+    "https://news.google.com/rss/search?q=Tanzania+%22mobile+money%22&hl=en-US&gl=US&ceid=US:en":                              ("Tanzania Monitor — Mobile Money", "Tanzania Monitor"),
+    "https://news.google.com/rss/search?q=IMF+Tanzania+loan+OR+program&hl=en-US&gl=US&ceid=US:en":                             ("IMF — Tanzania Program", "Multilateral"),
+
+    "https://allafrica.com/tools/headlines/rdf/business/headlines.rdf":                                                        ("AllAfrica — Business", "Africa Aggregator"),
+    "https://allafrica.com/tools/headlines/rdf/kenya/headlines.rdf":                                                           ("AllAfrica — Kenya", "Africa Aggregator"),
 }
 
 

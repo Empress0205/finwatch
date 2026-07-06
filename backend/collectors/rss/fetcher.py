@@ -78,8 +78,16 @@ def get_source(rss_url: str) -> str:
     if "nation.africa"       in rss_url: return "Nation Africa"
     if "bloomberg"           in rss_url: return "Bloomberg"
     if "ft.com"              in rss_url: return "Financial Times"
+    if "mining.com"          in rss_url: return "Mining.com"
+    if "centralbank.go.ke"   in rss_url: return "Central Bank of Kenya"
+    if "aljazeera"           in rss_url: return "Al Jazeera"
+    if "reliefweb"           in rss_url: return "ReliefWeb"
+    if "allafrica"           in rss_url: return "AllAfrica"
     # Google News topical searches — label by topic
+    if "bot.go.tz" in rss_url and "news.google.com" in rss_url: return "Bank of Tanzania"
+    if "gold+price" in rss_url and "news.google.com" in rss_url: return "Commodities Monitor"
+    if "Dar+es+Salaam+Stock+Exchange" in rss_url and "news.google.com" in rss_url: return "Tanzania News Monitor"
     if "Tanzania" in rss_url and "news.google.com" in rss_url: return "Tanzania News Monitor"
     if ("East+Africa" in rss_url or "EAC" in rss_url) and "news.google.com" in rss_url: return "EAC Monitor"
-    if ("Kenya+central" in rss_url or "Uganda+central" in rss_url) and "news.google.com" in rss_url: return "EAC Central Banks"
+    if ("Kenya+%22central" in rss_url or "Uganda+%22central" in rss_url) and "news.google.com" in rss_url: return "EAC Central Banks"
     return rss_url.split("/")[2]

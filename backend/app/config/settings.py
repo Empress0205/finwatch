@@ -77,6 +77,28 @@ FEEDS = [
     # --- International financial media (paywalled — Google News for titles only) ---
     "https://news.google.com/rss/search?q=site:ft.com+africa+economy&hl=en-US&gl=US&ceid=US:en",
     "https://news.google.com/rss/search?q=site:bloomberg.com+africa+economy&hl=en-US&gl=US&ceid=US:en",
+
+    # --- Official sources (added 2026-07: policy straight from the source) ---
+    "https://www.centralbank.go.ke/feed/",
+    "https://news.google.com/rss/search?q=site:bot.go.tz&hl=en-US&gl=US&ceid=US:en",
+
+    # --- Commodities (gold is Tanzania's top export; minerals/energy drive trade) ---
+    "https://www.mining.com/feed/",
+    "https://news.google.com/rss/search?q=%22gold+price%22&hl=en-US&gl=US&ceid=US:en",
+
+    # --- Geopolitical / crisis (charter: geopolitical events are a monitored channel) ---
+    "https://www.aljazeera.com/xml/rss/all.xml",
+    "https://reliefweb.int/updates/rss.xml?advanced-search=%28PC244%29",
+
+    # --- Additional Tanzania monitors (Google News — multi-source) ---
+    "https://news.google.com/rss/search?q=%22Dar+es+Salaam+Stock+Exchange%22&hl=en-US&gl=US&ceid=US:en",
+    "https://news.google.com/rss/search?q=Tanzania+eurobond+OR+%22public+debt%22&hl=en-US&gl=US&ceid=US:en",
+    "https://news.google.com/rss/search?q=Tanzania+%22mobile+money%22&hl=en-US&gl=US&ceid=US:en",
+    "https://news.google.com/rss/search?q=IMF+Tanzania+loan+OR+program&hl=en-US&gl=US&ceid=US:en",
+
+    # --- AllAfrica additions (same aggregator as above, working endpoints) ---
+    "https://allafrica.com/tools/headlines/rdf/business/headlines.rdf",
+    "https://allafrica.com/tools/headlines/rdf/kenya/headlines.rdf",
 ]
 
 # Relevance keywords for article filtering
@@ -87,7 +109,7 @@ KEYWORDS = [
     "exchange rate", "forex", "GDP", "credit",
     "Dar es Salaam", "natural gas", "COMESA",
     "central bank", "interest rate", "balance of payments",
-    "remittances", "mining", "commodity",
+    "remittances", "mining", "commodity", "economy",
 ]
 
 RISK_CATEGORIES = [
