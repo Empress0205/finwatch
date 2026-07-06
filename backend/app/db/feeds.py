@@ -10,22 +10,20 @@ _FEED_INFO = {
     "https://news.google.com/rss/search?q=site:reuters.com+africa+economy&hl=en-US&gl=US&ceid=US:en":                          ("Reuters — Africa Economy", "Global Wire"),
     "https://news.google.com/rss/search?q=site:reuters.com+Tanzania&hl=en-US&gl=US&ceid=US:en":                                ("Reuters — Tanzania", "Global Wire"),
 
-    "https://www.imf.org/en/News/rss":                                                                                         ("IMF — News", "Multilateral"),
-    "https://www.imf.org/en/Blogs/rss":                                                                                        ("IMF — Blogs", "Multilateral"),
-    "https://feeds.worldbank.org/worldbank/all":                                                                               ("World Bank", "Multilateral"),
-    "https://www.afdb.org/en/rss/news":                                                                                        ("African Development Bank", "Multilateral"),
+    "https://news.google.com/rss/search?q=site:imf.org&hl=en-US&gl=US&ceid=US:en":                                             ("IMF", "Multilateral"),
+    "https://news.google.com/rss/search?q=site:worldbank.org&hl=en-US&gl=US&ceid=US:en":                                       ("World Bank", "Multilateral"),
+    "https://news.google.com/rss/search?q=site:afdb.org&hl=en-US&gl=US&ceid=US:en":                                            ("African Development Bank", "Multilateral"),
 
     "https://allafrica.com/tools/headlines/rdf/tanzania/headlines.rdf":                                                        ("AllAfrica — Tanzania", "Africa Aggregator"),
     "https://allafrica.com/tools/headlines/rdf/eastafrica/headlines.rdf":                                                      ("AllAfrica — East Africa", "Africa Aggregator"),
-    "https://allafrica.com/tools/headlines/rdf/economy/headlines.rdf":                                                         ("AllAfrica — Economy", "Africa Aggregator"),
 
-    "https://www.thecitizen.co.tz/tanzania/rss.xml":                                                                           ("The Citizen Tanzania", "Tanzania Local"),
+    "https://www.thecitizen.co.tz/rss.xml":                                                                                    ("The Citizen Tanzania", "Tanzania Local"),
     "https://dailynews.co.tz/rss/":                                                                                            ("Daily News Tanzania", "Tanzania Local"),
-    "https://ippmedia.com/rss.xml":                                                                                            ("IPP Media Tanzania", "Tanzania Local"),
+    "https://news.google.com/rss/search?q=site:ippmedia.com&hl=en-US&gl=US&ceid=US:en":                                        ("IPP Media Tanzania", "Tanzania Local"),
 
-    "https://www.theeastafrican.co.ke/tea/rss":                                                                                ("The East African", "East Africa Regional"),
-    "https://businessdailyafrica.com/rss":                                                                                     ("Business Daily Africa", "East Africa Regional"),
-    "https://nation.africa/rss":                                                                                               ("Nation Africa", "East Africa Regional"),
+    "https://news.google.com/rss/search?q=site:theeastafrican.co.ke&hl=en-US&gl=US&ceid=US:en":                                ("The East African", "East Africa Regional"),
+    "https://news.google.com/rss/search?q=site:businessdailyafrica.com&hl=en-US&gl=US&ceid=US:en":                             ("Business Daily Africa", "East Africa Regional"),
+    "https://news.google.com/rss/search?q=site:nation.africa+business&hl=en-US&gl=US&ceid=US:en":                              ("Nation Africa", "East Africa Regional"),
 
     "https://news.google.com/rss/search?q=Tanzania+economy+shilling&hl=en-US&gl=US&ceid=US:en":                                ("Tanzania Monitor — Economy & Shilling", "Tanzania Monitor"),
     "https://news.google.com/rss/search?q=Tanzania+inflation+%22Bank+of+Tanzania%22&hl=en-US&gl=US&ceid=US:en":                ("Tanzania Monitor — Inflation & BOT", "Tanzania Monitor"),
@@ -104,18 +102,93 @@ def init_feeds() -> None:
     conn.close()
 
 
+def record_feed_result(url: str, ok: bool, error: str | None = None) -> None:
+    """Track feed health so a dead feed is visible instead of silently ignored."""
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    conn = connect_db()
+    cur = conn.cursor()
+    if ok:
+        cur.execute(
+            "UPDATE feed_config SET last_success_at = %s, last_error = NULL, last_error_at = NULL WHERE url = %s",
+            (now, url),
+        )
+    else:
+        cur.execute(
+            "UPDATE feed_config SET last_error = %s, last_error_at = %s WHERE url = %s",
+            (error or "unknown error", now, url),
+        )
+    conn.commit()
+    conn.close()
+
+
 def get_feeds() -> list[dict]:
     conn = connect_db()
     cur = conn.cursor()
     cur.execute(
-        "SELECT id, url, label, group_name, enabled FROM feed_config ORDER BY group_name, label"
+        "SELECT id, url, label, group_name, enabled, last_success_at, last_error, last_error_at"
+        " FROM feed_config ORDER BY group_name, label"
     )
     rows = cur.fetchall()
     conn.close()
     return [
-        {"id": r[0], "url": r[1], "label": r[2], "group": r[3], "enabled": bool(r[4])}
+        {
+            "id": r[0], "url": r[1], "label": r[2], "group": r[3], "enabled": bool(r[4]),
+            "last_success_at": r[5], "last_error": r[6], "last_error_at": r[7],
+        }
         for r in rows
     ]
+
+
+def get_source_scorecard(days: int = 90) -> dict:
+    """
+    Per-source collection quality over the trailing window: how much we
+    collect, how often full text scrapes, and how much of it is severe.
+    Denominator counts only articles the AI pipeline has attempted
+    (summarized or explicitly failed extraction) so queued items don't
+    inflate the success rate.
+    """
+    from datetime import datetime, timedelta, timezone
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
+    conn = connect_db()
+    cur = conn.cursor()
+    cur.execute("""
+        SELECT source,
+               COUNT(*) AS articles,
+               SUM(CASE WHEN (summary IS NOT NULL AND summary != '') OR extraction_failed = 1
+                        THEN 1 ELSE 0 END) AS attempted,
+               SUM(CASE WHEN extraction_failed = 1 THEN 1 ELSE 0 END) AS failed,
+               SUM(CASE WHEN severity_level IN ('critical', 'high') THEN 1 ELSE 0 END) AS high_critical
+        FROM articles
+        WHERE collected_time >= %s AND source IS NOT NULL AND source != ''
+        GROUP BY source
+        ORDER BY COUNT(*) DESC
+    """, (cutoff,))
+    rows = cur.fetchall()
+    conn.close()
+
+    sources = []
+    for source, articles, attempted, failed, high_critical in rows:
+        attempted = attempted or 0
+        failed = failed or 0
+        scrape_pct = round((attempted - failed) / attempted * 100) if attempted > 0 else None
+        if scrape_pct is not None and scrape_pct < 50 and (high_critical or 0) >= 5:
+            verdict = "subscription_candidate"
+        elif scrape_pct is not None and scrape_pct < 50:
+            verdict = "headlines_only"
+        elif scrape_pct is None:
+            verdict = "pending"
+        else:
+            verdict = "ok"
+        sources.append({
+            "source": source,
+            "articles": articles,
+            "attempted": attempted,
+            "scrape_success_pct": scrape_pct,
+            "high_critical": high_critical or 0,
+            "verdict": verdict,
+        })
+    return {"days": days, "sources": sources}
 
 
 def toggle_feed(feed_id: int) -> dict | None:

@@ -186,13 +186,25 @@ def create_feed_config_table():
     pk = "SERIAL PRIMARY KEY" if IS_POSTGRES else "INTEGER PRIMARY KEY AUTOINCREMENT"
     cursor.execute(f"""
         CREATE TABLE IF NOT EXISTS feed_config (
-            id         {pk},
-            url        TEXT NOT NULL UNIQUE,
-            label      TEXT NOT NULL,
-            group_name TEXT NOT NULL DEFAULT 'Other',
-            enabled    INTEGER NOT NULL DEFAULT 1
+            id              {pk},
+            url             TEXT NOT NULL UNIQUE,
+            label           TEXT NOT NULL,
+            group_name      TEXT NOT NULL DEFAULT 'Other',
+            enabled         INTEGER NOT NULL DEFAULT 1,
+            last_success_at TEXT,
+            last_error      TEXT,
+            last_error_at   TEXT
         )
     """)
+    # Health columns added after initial schema — safe to re-run
+    for col in ("last_success_at", "last_error", "last_error_at"):
+        if IS_POSTGRES:
+            cursor.execute(f"ALTER TABLE feed_config ADD COLUMN IF NOT EXISTS {col} TEXT")
+        else:
+            try:
+                cursor.execute(f"ALTER TABLE feed_config ADD COLUMN {col} TEXT")
+            except Exception:
+                pass
     conn.commit()
     conn.close()
 

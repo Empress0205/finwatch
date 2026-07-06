@@ -126,6 +126,15 @@ export function useMarkReviewed() {
   });
 }
 
+export function useSourceScorecard(days = 90) {
+  return useQuery({
+    queryKey: ["source-scorecard", days],
+    queryFn: () => api.getSourceScorecard(days),
+    staleTime: 300_000,
+    retry: 1,
+  });
+}
+
 export function useFeeds() {
   return useQuery({
     queryKey: ["feeds"],

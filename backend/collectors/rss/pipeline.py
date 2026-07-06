@@ -3,7 +3,7 @@ from email.utils import parsedate_to_datetime
 
 from app.config.settings import KEYWORDS
 from app.db.articles import save_article
-from app.db.feeds import get_feeds
+from app.db.feeds import get_feeds, record_feed_result
 from collectors.rss.fetcher import fetch_feed, parse_feed, get_source
 
 
@@ -33,14 +33,18 @@ def collect_news():
 
     enabled_feeds = [f["url"] for f in get_feeds() if f["enabled"]]
     for rss_url in enabled_feeds:
-        content = fetch_feed(rss_url)
+        content, error = fetch_feed(rss_url)
         if not content:
+            record_feed_result(rss_url, ok=False, error=error or "fetch failed")
             continue
 
         entries = parse_feed(content)
         if not entries:
             print(f"  No entries from: {rss_url[:60]}")
+            record_feed_result(rss_url, ok=False, error="no entries (parse error or empty feed)")
             continue
+
+        record_feed_result(rss_url, ok=True)
 
         source = get_source(rss_url)
         print(f"  {source}: {len(entries)} entries")

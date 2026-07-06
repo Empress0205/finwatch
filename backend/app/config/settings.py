@@ -43,26 +43,28 @@ FEEDS = [
     "https://news.google.com/rss/search?q=site:reuters.com+africa+economy&hl=en-US&gl=US&ceid=US:en",
     "https://news.google.com/rss/search?q=site:reuters.com+Tanzania&hl=en-US&gl=US&ceid=US:en",
 
-    # --- Multilateral institutions (direct feeds) ---
-    "https://www.imf.org/en/News/rss",
-    "https://www.imf.org/en/Blogs/rss",
-    "https://feeds.worldbank.org/worldbank/all",
-    "https://www.afdb.org/en/rss/news",
+    # --- Multilateral institutions ---
+    # Direct IMF/AfDB/World Bank feeds are bot-blocked (403) or decommissioned
+    # (feeds.worldbank.org no longer resolves) — reach them via Google News.
+    # Headlines only; full text often won't scrape (visible on the scorecard).
+    "https://news.google.com/rss/search?q=site:imf.org&hl=en-US&gl=US&ceid=US:en",
+    "https://news.google.com/rss/search?q=site:worldbank.org&hl=en-US&gl=US&ceid=US:en",
+    "https://news.google.com/rss/search?q=site:afdb.org&hl=en-US&gl=US&ceid=US:en",
 
     # --- AllAfrica (open aggregator — real article content) ---
     "https://allafrica.com/tools/headlines/rdf/tanzania/headlines.rdf",
     "https://allafrica.com/tools/headlines/rdf/eastafrica/headlines.rdf",
-    "https://allafrica.com/tools/headlines/rdf/economy/headlines.rdf",
 
-    # --- Tanzania local sources (direct feeds) ---
-    "https://www.thecitizen.co.tz/tanzania/rss.xml",
+    # --- Tanzania local sources ---
+    "https://www.thecitizen.co.tz/rss.xml",
     "https://dailynews.co.tz/rss/",
-    "https://ippmedia.com/rss.xml",
+    # ippmedia.com dropped its RSS endpoint — Google indexes it thinly but >0
+    "https://news.google.com/rss/search?q=site:ippmedia.com&hl=en-US&gl=US&ceid=US:en",
 
-    # --- East Africa regional (direct feeds) ---
-    "https://www.theeastafrican.co.ke/tea/rss",
-    "https://businessdailyafrica.com/rss",
-    "https://nation.africa/rss",
+    # --- East Africa regional (Nation Media Group bot-blocks direct fetches) ---
+    "https://news.google.com/rss/search?q=site:theeastafrican.co.ke&hl=en-US&gl=US&ceid=US:en",
+    "https://news.google.com/rss/search?q=site:businessdailyafrica.com&hl=en-US&gl=US&ceid=US:en",
+    "https://news.google.com/rss/search?q=site:nation.africa+business&hl=en-US&gl=US&ceid=US:en",
 
     # --- Targeted Tanzania searches (Google News — pulls from many sources at once) ---
     "https://news.google.com/rss/search?q=Tanzania+economy+shilling&hl=en-US&gl=US&ceid=US:en",

@@ -151,10 +151,27 @@ export interface FeedConfig {
   label: string;
   group: string;
   enabled: boolean;
+  last_success_at: string | null;
+  last_error: string | null;
+  last_error_at: string | null;
 }
 
 export interface FeedsResponse {
   feeds: FeedConfig[];
+}
+
+export interface SourceScore {
+  source: string;
+  articles: number;
+  attempted: number;
+  scrape_success_pct: number | null;
+  high_critical: number;
+  verdict: "subscription_candidate" | "headlines_only" | "pending" | "ok";
+}
+
+export interface SourceScorecard {
+  days: number;
+  sources: SourceScore[];
 }
 
 export interface ArticlesParams {
@@ -288,6 +305,9 @@ export const api = {
   reportDocxUrl: (id: number) => `${API_BASE}/reports/${id}/docx`,
 
   getFeeds: () => get<FeedsResponse>("/feeds"),
+
+  getSourceScorecard: (days = 90) =>
+    get<SourceScorecard>("/feeds/scorecard", { days }),
 
   toggleFeed: (id: number) =>
     fetch(`${API_BASE}/feeds/${id}/toggle`, { method: "PATCH" }).then((r) => {

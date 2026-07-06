@@ -11,14 +11,17 @@ NS_ATOM  = "http://www.w3.org/2005/Atom"
 NS_MEDIA = "http://search.yahoo.com/mrss/"
 
 
-def fetch_feed(url: str) -> str | None:
+def fetch_feed(url: str) -> tuple[str | None, str | None]:
+    """Returns (content, error). Exactly one of the two is None."""
     try:
         r = requests.get(url, headers=HEADERS, timeout=15)
         print(f"Fetching {url[:60]}... {r.status_code}")
-        return r.text if r.status_code == 200 else None
+        if r.status_code == 200:
+            return r.text, None
+        return None, f"HTTP {r.status_code}"
     except Exception as e:
         print(f"Error fetching feed: {e}")
-        return None
+        return None, type(e).__name__
 
 
 def parse_feed(content: str) -> list[dict]:
