@@ -8,6 +8,10 @@ API_COLS = [
     "key_insights", "economic_impact", "extraction_failed", "used_fallback_classifier",
 ]
 
+# Long AI-generated text fields left out of fields=compact list responses;
+# clients fetch them per article for the cards actually on screen.
+COMPACT_EXCLUDED = {"summary", "key_insights", "economic_impact"}
+
 
 def _row_to_dict(row, cols):
     d = dict(zip(cols, row))
@@ -170,11 +174,13 @@ def get_articles_for_period(date_from: str, date_to: str, scope: str = "east_afr
 
 def api_get_articles(severity=None, category=None, date_from=None,
                      date_to=None, limit=20, offset=0, search=None,
-                     tanzania_relevance_min=None, published_after=None):
+                     tanzania_relevance_min=None, published_after=None,
+                     fields=None):
     conn = connect_db()
     cursor = conn.cursor()
 
-    query = f"SELECT {', '.join(API_COLS)} FROM articles WHERE 1=1"
+    cols = [c for c in API_COLS if fields != "compact" or c not in COMPACT_EXCLUDED]
+    query = f"SELECT {', '.join(cols)} FROM articles WHERE 1=1"
     params = []
 
     if severity:
@@ -199,7 +205,7 @@ def api_get_articles(severity=None, category=None, date_from=None,
         query += " AND published_time >= %s"
         params.append(published_after)
 
-    count_query = query.replace(f"SELECT {', '.join(API_COLS)}", "SELECT COUNT(*)")
+    count_query = query.replace(f"SELECT {', '.join(cols)}", "SELECT COUNT(*)")
     cursor.execute(count_query, params)
     total = cursor.fetchone()[0]
 
@@ -210,7 +216,7 @@ def api_get_articles(severity=None, category=None, date_from=None,
     conn.close()
 
     return {
-        "articles": [_row_to_dict(r, API_COLS) for r in rows],
+        "articles": [_row_to_dict(r, cols) for r in rows],
         "total": total,
         "limit": limit,
         "offset": offset,

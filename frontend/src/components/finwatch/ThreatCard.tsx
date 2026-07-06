@@ -1,5 +1,6 @@
 import { MapPin, ExternalLink, Check, Loader2 } from "lucide-react";
 import { type ApiArticle, relativeTime, formatPubDate } from "@/lib/api";
+import { useArticle } from "@/hooks/useNewsData";
 
 export const SEV_ORDER = ["critical", "high", "medium", "low", "info"] as const;
 export type Sev = (typeof SEV_ORDER)[number];
@@ -44,7 +45,7 @@ export function FilterPill({
 }
 
 export function ThreatCard({
-  article,
+  article: listArticle,
   index,
   labelPrefix,
   showChannel,
@@ -58,6 +59,13 @@ export function ThreatCard({
   onMarkReviewed: () => void;
   isMarkReviewedPending: boolean;
 }) {
+  // Compact list responses omit summary/key_insights/economic_impact;
+  // fetch them for the cards actually on screen. List fields are spread
+  // last so fresher values (e.g. reviewed) always win over the cached detail.
+  const needsDetail = listArticle.summary === undefined;
+  const { data: detail, isLoading: detailLoading } = useArticle(needsDetail ? listArticle.id : 0);
+  const article = needsDetail && detail ? { ...detail, ...listArticle } : listArticle;
+
   const c = SEV_COLOR[article.severity_level] ?? "#6b7280";
 
   return (
@@ -115,6 +123,11 @@ export function ThreatCard({
             ) : article.summary ? (
               <div className="text-[12px] text-muted-foreground leading-relaxed break-words">
                 {article.summary}
+              </div>
+            ) : detailLoading ? (
+              <div className="space-y-1.5">
+                <div className="h-3 rounded bg-muted/50 animate-pulse w-full" />
+                <div className="h-3 rounded bg-muted/50 animate-pulse w-3/4" />
               </div>
             ) : null}
 

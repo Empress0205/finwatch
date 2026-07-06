@@ -16,6 +16,7 @@ def get_articles(
     offset: int = Query(0, ge=0),
     tanzania_relevance_min: Optional[int] = Query(None, ge=0, le=100),
     published_after: Optional[str] = Query(None),
+    fields: Optional[str] = Query(None, pattern="^compact$"),
 ):
     return api_get_articles(
         severity=severity, category=category,
@@ -23,6 +24,7 @@ def get_articles(
         search=search, limit=limit, offset=offset,
         tanzania_relevance_min=tanzania_relevance_min,
         published_after=published_after,
+        fields=fields,
     )
 
 

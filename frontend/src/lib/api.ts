@@ -17,7 +17,9 @@ export interface ApiArticle {
   source: string;
   published_time: string;
   collected_time: string;
-  summary: string | null; // null means not yet processed by the AI pipeline
+  // null = not yet processed by the AI pipeline; absent = compact list
+  // response (fetch the article by id to get it)
+  summary?: string | null;
   severity_level: "critical" | "high" | "medium" | "low" | "info";
   risk_category: string;
   confidence_score: number;
@@ -165,6 +167,8 @@ export interface ArticlesParams {
   offset?: number;
   tanzania_relevance_min?: number;
   published_after?: string;
+  // "compact" omits summary/key_insights/economic_impact from each article
+  fields?: "compact";
 }
 
 async function get<T>(path: string, params?: Record<string, string | number>): Promise<T> {

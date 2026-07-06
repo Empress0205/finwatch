@@ -87,6 +87,9 @@ function TanzaniaPage() {
     limit: 5000,
     date_from: toDateFrom(selectedRange.hours),
     search: search || undefined,
+    // Stats/charts only need the small fields; the visible ThreatCards
+    // fetch their own summary/insights per article.
+    fields: "compact",
   });
   const { data: statsData } = useDashboardStats();
 
