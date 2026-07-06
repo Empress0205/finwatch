@@ -22,6 +22,8 @@ function tanstackStartHeadScriptsStub(): Plugin {
 
 export default defineConfig({
   plugins: [tanstackStartHeadScriptsStub()],
+  // Build for a plain Node server (self-hosted Docker), not Cloudflare Workers.
+  cloudflare: false,
   tanstackStart: {
     server: { entry: "server" },
   },

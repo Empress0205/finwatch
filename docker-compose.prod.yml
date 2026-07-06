@@ -87,8 +87,9 @@ services:
     pull_policy: always
     container_name: finwatch-frontend
     restart: unless-stopped
-    environment:
-      VITE_API_URL: ${VITE_API_URL}
+    # No VITE_API_URL here: the app is a production build now, so VITE_* vars
+    # are baked in at build time. The frontend falls back to same-host /api,
+    # which is what nginx serves.
     networks:
       - finwatch
     depends_on:

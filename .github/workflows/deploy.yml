@@ -43,7 +43,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      # Frontend image — Node 20 + Vite dev server
+      # Frontend image — production build (vite build) served by Node/srvx
       - name: Build & push frontend image
         uses: docker/build-push-action@v5
         with:
