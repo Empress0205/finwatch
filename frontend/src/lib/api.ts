@@ -179,6 +179,23 @@ export interface ArticleStatsParams {
   search?: string;
 }
 
+export interface RiskHistoryWeek {
+  week_start: string;
+  week_end: string;
+  score: number;
+  level: "NORMAL" | "ELEVATED" | "HIGH" | "CRITICAL";
+  article_count: number;
+  elevated_categories: number;
+  top_category: string | null;
+  partial: boolean;      // current, unfinished week
+  low_coverage: boolean; // too few articles collected to trust the score
+}
+
+export interface RiskHistoryResponse {
+  weeks: RiskHistoryWeek[];
+  low_coverage_threshold: number;
+}
+
 export interface ArticleStats {
   total: number;
   unique_sources: number;
@@ -233,6 +250,9 @@ export const api = {
 
   getRiskScores: () =>
     get<RiskScoresResponse>("/risk-scores"),
+
+  getRiskHistory: (weeks = 12) =>
+    get<RiskHistoryResponse>("/risk-history", { weeks }),
 
   getDashboardStats: () =>
     get<DashboardStats>("/dashboard/stats"),

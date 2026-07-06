@@ -11,9 +11,11 @@ import {
   ResponsiveContainer,
   LabelList,
   Tooltip,
+  ReferenceLine,
 } from "recharts";
 import { useChartTheme } from "@/components/finwatch/ChartCard";
-import { useRiskScores } from "@/hooks/useNewsData";
+import { useRiskScores, useRiskHistory } from "@/hooks/useNewsData";
+import type { RiskHistoryWeek } from "@/lib/api";
 
 export const Route = createFileRoute("/risk")({
   component: RiskPage,
@@ -25,6 +27,113 @@ function scoreColor(score: number): string {
   if (score >= 45) return "#f97316";
   if (score >= 25) return "#eab308";
   return "#22c55e";
+}
+
+// Same palette the composite level uses everywhere else in the app
+const LEVEL_COLOR: Record<RiskHistoryWeek["level"], string> = {
+  CRITICAL: "#ef4444",
+  HIGH:     "#f97316",
+  ELEVATED: "#eab308",
+  NORMAL:   "#22c55e",
+};
+
+function weekLabel(weekStart: string): string {
+  const d = new Date(weekStart + "T00:00:00");
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+function RiskClimatePanel() {
+  const chartTheme = useChartTheme();
+  const { data, isLoading } = useRiskHistory(12);
+  const weeks = data?.weeks ?? [];
+
+  if (isLoading || weeks.length === 0) return null;
+
+  return (
+    <Card>
+      <CardHeader
+        title="Risk Climate — Last 12 Weeks"
+        subtitle="Weekly composite score (Mon–Sun, whole week weighted equally) · the gauge above reacts to the last 7 days; this shows how it evolved"
+      />
+      <div className="px-6 pb-2 flex flex-wrap gap-4 text-[9px] font-mono uppercase tracking-wider text-muted-foreground">
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: "#22c55e" }} /> Normal &lt;15
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: "#eab308" }} /> Elevated 15+
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: "#f97316" }} /> High 40+
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: "#ef4444" }} /> Critical 65+
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block w-2.5 h-2.5 rounded-sm bg-muted" /> Low coverage
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block w-2.5 h-2.5 rounded-sm opacity-40" style={{ background: "#22c55e" }} /> Faded = week in progress
+        </span>
+      </div>
+      <div className="p-6 pt-3 h-[240px]">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={weeks} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="25%">
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chartTheme.grid} />
+            <XAxis
+              dataKey="week_start"
+              tickFormatter={weekLabel}
+              tick={{ fontSize: 9, fill: chartTheme.axis, fontFamily: "JetBrains Mono" }}
+              axisLine={false}
+              tickLine={false}
+              interval={1}
+            />
+            <YAxis
+              domain={[0, 100]}
+              ticks={[0, 15, 40, 65, 100]}
+              tick={{ fontSize: 9, fill: chartTheme.axis, fontFamily: "JetBrains Mono" }}
+              axisLine={false}
+              tickLine={false}
+              width={28}
+            />
+            {/* Level thresholds — same as the live gauge */}
+            <ReferenceLine y={15} stroke="#eab308" strokeDasharray="4 4" strokeOpacity={0.35} />
+            <ReferenceLine y={40} stroke="#f97316" strokeDasharray="4 4" strokeOpacity={0.35} />
+            <ReferenceLine y={65} stroke="#ef4444" strokeDasharray="4 4" strokeOpacity={0.35} />
+            <Tooltip
+              cursor={{ fill: `${chartTheme.grid}80` }}
+              contentStyle={chartTheme.tooltip}
+              formatter={(value: number, _n, props) => {
+                const w = props.payload as RiskHistoryWeek;
+                const bits = [`Score ${value} · ${w.level}`];
+                if (w.partial) bits.push("week in progress");
+                if (w.low_coverage) bits.push(`low coverage — only ${w.article_count} articles`);
+                else bits.push(`${w.article_count} articles`);
+                if (w.top_category) bits.push(`worst: ${w.top_category}`);
+                return [bits.join(" · "), null];
+              }}
+              labelFormatter={(ws: string) => {
+                const w = weeks.find((x) => x.week_start === ws);
+                return w ? `Week ${weekLabel(w.week_start)} – ${weekLabel(w.week_end)}` : ws;
+              }}
+            />
+            <Bar dataKey="score" radius={[4, 4, 0, 0]} isAnimationActive>
+              {weeks.map((w) => (
+                <Cell
+                  key={w.week_start}
+                  fill={w.low_coverage ? "var(--color-muted)" : LEVEL_COLOR[w.level]}
+                  fillOpacity={w.partial ? 0.4 : w.low_coverage ? 0.8 : 0.9}
+                />
+              ))}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="px-6 pb-4 text-[10px] text-muted-foreground leading-relaxed">
+        Greyed weeks collected too few articles to score reliably (below {data?.low_coverage_threshold ?? 10} articles)
+        — read them as “not enough data,” not as calm. The current week is faded because it isn’t finished yet.
+      </div>
+    </Card>
+  );
 }
 
 function RiskPage() {
@@ -41,7 +150,7 @@ function RiskPage() {
   return (
     <AppLayout
       title="Risk Analysis Dashboard"
-      subtitle="Composite risk scores by sector — click any sector to drill into articles"
+      subtitle="Sector risk over the last 7 days, and how the overall climate evolved week by week"
       classified
     >
       {isLoading && (
@@ -69,7 +178,7 @@ function RiskPage() {
           <Card>
             <CardHeader
               title="Sector Risk Scores"
-              subtitle={`${sectors.length} categories · weighted severity index`}
+              subtitle={`${sectors.length} categories · weighted severity index · last 7 days`}
             />
             <div className="p-6 pt-2 space-y-5">
               {sectors.map((s) => {
@@ -219,6 +328,13 @@ function RiskPage() {
               </ResponsiveContainer>
             </div>
           </Card>
+        </div>
+      )}
+
+      {/* Risk Climate — weekly history of the composite score */}
+      {!isLoading && !isError && (
+        <div className="mt-4">
+          <RiskClimatePanel />
         </div>
       )}
     </AppLayout>

@@ -43,6 +43,16 @@ def _conf_weight(avg_confidence: float) -> float:
     return 0.6 + (c / 100) * 0.4       # 0.60 – 1.00
 
 
+def _level_for(score: int) -> str:
+    if score >= 65:
+        return "CRITICAL"
+    elif score >= 40:
+        return "HIGH"
+    elif score >= 15:
+        return "ELEVATED"
+    return "NORMAL"
+
+
 def _score_from_row(d: dict) -> int:
     """Weighted risk score from severity counts."""
     weighted = (
@@ -132,16 +142,78 @@ def _compute_composite_risk(cursor) -> tuple[int, str, int]:
 
     score = min(100, round(raw / max_possible * 100))
 
-    if score >= 65:
-        level = "CRITICAL"
-    elif score >= 40:
-        level = "HIGH"
-    elif score >= 15:
-        level = "ELEVATED"
-    else:
-        level = "NORMAL"
+    return score, _level_for(score), breadth
 
-    return score, level, breadth
+
+def api_get_risk_history(weeks: int = 12) -> dict:
+    """
+    Composite risk per calendar week (Mon-Sun), oldest first. Same formula
+    as the live 7-day composite but WITHOUT the recency decay: a finished
+    week has no "now" inside it, so Monday's article weighs the same as
+    Saturday's. The current (unfinished) week is included flagged partial;
+    weeks with unusually few articles are flagged low_coverage so a
+    collection gap is never read as market calm.
+    """
+    now = datetime.now(timezone.utc)
+    this_monday = (now - timedelta(days=now.weekday())).date()
+    start_monday = this_monday - timedelta(weeks=weeks - 1)
+    date_from = start_monday.strftime("%Y-%m-%d 00:00:00")
+
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute(f"""
+        SELECT SUBSTR(published_time, 1, 10), severity_level, confidence_score, risk_category
+        FROM articles
+        WHERE published_time IS NOT NULL
+          AND published_time >= %s
+          AND {_STALE}
+    """, [date_from])
+    rows = cursor.fetchall()
+    conn.close()
+
+    empty = {"total": 0, "raw": 0.0, "elevated": set(), "elevated_counts": {}}
+    buckets: dict = {}
+    for day_str, severity, confidence, category in rows:
+        try:
+            d = datetime.strptime((day_str or "")[:10], "%Y-%m-%d").date()
+        except ValueError:
+            continue
+        monday = d - timedelta(days=d.weekday())
+        b = buckets.setdefault(monday, {"total": 0, "raw": 0.0, "elevated": set(), "elevated_counts": {}})
+        b["total"] += 1
+        pts = SEVERITY_PTS.get(severity, 0)
+        if pts:
+            b["raw"] += pts * _conf_weight(confidence or 0)
+            if severity in ("critical", "high"):
+                b["elevated"].add(category)
+                b["elevated_counts"][category] = b["elevated_counts"].get(category, 0) + 1
+
+    # Low-coverage threshold from the median of completed weeks
+    completed_counts = sorted(
+        buckets[m]["total"] for m in buckets if m != this_monday
+    )
+    median_count = completed_counts[len(completed_counts) // 2] if completed_counts else 0
+    low_threshold = max(10, round(0.3 * median_count))
+
+    out = []
+    for i in range(weeks):
+        monday = start_monday + timedelta(weeks=i)
+        b = buckets.get(monday, empty)
+        raw = b["raw"] * (1.0 + min(len(b["elevated"]) * 0.06, 0.30))
+        score = min(100, round(raw / max(b["total"] * 3, 1) * 100))
+        top_cat = max(b["elevated_counts"], key=b["elevated_counts"].get) if b["elevated_counts"] else None
+        out.append({
+            "week_start": monday.strftime("%Y-%m-%d"),
+            "week_end": (monday + timedelta(days=6)).strftime("%Y-%m-%d"),
+            "score": score,
+            "level": _level_for(score),
+            "article_count": b["total"],
+            "elevated_categories": len(b["elevated"]),
+            "top_category": top_cat,
+            "partial": monday == this_monday,
+            "low_coverage": monday != this_monday and b["total"] < low_threshold,
+        })
+    return {"weeks": out, "low_coverage_threshold": low_threshold}
 
 
 def api_get_risk_scores() -> dict:

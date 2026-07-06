@@ -59,6 +59,15 @@ export function useRiskScores() {
   });
 }
 
+export function useRiskHistory(weeks = 12) {
+  return useQuery({
+    queryKey: ["risk-history", weeks],
+    queryFn: () => api.getRiskHistory(weeks),
+    staleTime: 300_000, // completed weeks only change when a week rolls over
+    retry: 1,
+  });
+}
+
 export function useDashboardStats() {
   return useQuery({
     queryKey: ["dashboard-stats"],

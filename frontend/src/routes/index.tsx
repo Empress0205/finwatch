@@ -127,11 +127,11 @@ function DashboardPage() {
           iconBorderColor="rgba(34, 197, 94, 0.30)"
         />
         <StatCard
-          label="Overall Risk Level"
+          label="7-Day Alert Level"
           value={<span style={{ color: overallColor }}>{overallLevel}</span>}
           subtitle={
             statsData
-              ? `Score ${compositeScore}/100 · ${affectedCategories} sector${affectedCategories !== 1 ? "s" : ""} affected`
+              ? `Score ${compositeScore}/100 · last 7 days · ${affectedCategories} sector${affectedCategories !== 1 ? "s" : ""} affected`
               : "Calculating…"
           }
           icon={<ShieldAlert className="size-5" style={{ color: overallColor }} />}
