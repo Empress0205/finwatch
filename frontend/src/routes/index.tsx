@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 import { AppLayout, SeverityBadge, Card, CardHeader } from "@/components/finwatch/AppLayout";
 import { StatCard } from "@/components/finwatch/StatCard";
@@ -56,7 +56,6 @@ function DashboardPage() {
 
   const overallLevel = statsData?.composite_level ?? (criticalCount > 0 ? "CRITICAL" : highRiskCount > 0 ? "HIGH" : "NORMAL");
   const compositeScore = statsData?.composite_score ?? 0;
-  const affectedCategories = statsData?.affected_categories ?? 0;
   const overallColor =
     overallLevel === "CRITICAL" ? "#ef4444" :
     overallLevel === "HIGH"     ? "#f97316" :
@@ -126,19 +125,19 @@ function DashboardPage() {
           iconBg="rgba(34, 197, 94, 0.10)"
           iconBorderColor="rgba(34, 197, 94, 0.30)"
         />
-        <StatCard
-          label="7-Day Alert Level"
-          value={<span style={{ color: overallColor }}>{overallLevel}</span>}
-          subtitle={
-            statsData
-              ? `Score ${compositeScore}/100 · last 7 days · ${affectedCategories} sector${affectedCategories !== 1 ? "s" : ""} affected`
-              : "Calculating…"
-          }
-          icon={<ShieldAlert className="size-5" style={{ color: overallColor }} />}
-          iconBg={`${overallColor}18`}
-          iconBorderColor={`${overallColor}40`}
-          critical={overallLevel === "CRITICAL"}
-        />
+        {/* Links to Risk Analysis, where the affected sectors and their
+            driving news are shown in full. */}
+        <Link to="/risk" className="block rounded-2xl transition-transform hover:-translate-y-0.5">
+          <StatCard
+            label="7-Day Alert Level"
+            value={<span style={{ color: overallColor }}>{overallLevel}</span>}
+            subtitle={statsData ? `${compositeScore}%` : "Calculating…"}
+            icon={<ShieldAlert className="size-5" style={{ color: overallColor }} />}
+            iconBg={`${overallColor}18`}
+            iconBorderColor={`${overallColor}40`}
+            critical={overallLevel === "CRITICAL"}
+          />
+        </Link>
         <StatCard
           label="Active Alerts"
           value={String(highRiskCount)}
