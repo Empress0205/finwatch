@@ -34,16 +34,13 @@ function LoginPage() {
     setError("");
     setLoading(true);
 
-    // Simulate brief network latency for realistic state transition
-    await new Promise((r) => setTimeout(r, 600));
-
-    const ok = login(username, password);
-    setLoading(false);
-
-    if (ok) {
+    try {
+      await login(username, password);
       navigate({ to: "/" });
-    } else {
-      setError("Invalid username or password. Please try again.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sign in failed. Please try again.");
+    } finally {
+      setLoading(false);
     }
   }
 

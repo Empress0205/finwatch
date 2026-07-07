@@ -1,65 +1,38 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
-
-interface AuthUser {
-  username: string;
-  role: string;
-}
+import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
+import {
+  subscribe,
+  getSnapshot,
+  login as storeLogin,
+  logout as storeLogout,
+  type AuthUser,
+} from "./auth-store";
 
 interface AuthContextValue {
   user: AuthUser | null;
-  login: (username: string, password: string) => boolean;
-  logout: () => void;
+  login: (username: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
+  isAdmin: boolean;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-// Hardcoded credentials (no registration)
-const CREDENTIALS: Array<{ username: string; password: string; role: string }> = [
-  { username: "a.hassan",  password: "BoT@2026!", role: "Senior Analyst"    },
-  { username: "j.mwangi",  password: "BoT@2026!", role: "Risk Officer"      },
-  { username: "admin",     password: "admin1234",  role: "Administrator"     },
-];
-
-const STORAGE_KEY = "bot_auth_user";
-
-function loadUser(): AuthUser | null {
-  if (typeof localStorage === "undefined") return null;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as AuthUser) : null;
-  } catch {
-    return null;
-  }
-}
+const serverSnapshot = { accessToken: null, refreshToken: null, user: null };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(loadUser);
-
-  function login(username: string, password: string): boolean {
-    const match = CREDENTIALS.find(
-      (c) => c.username === username.trim() && c.password === password
-    );
-    if (!match) return false;
-    const authUser: AuthUser = { username: match.username, role: match.role };
-    if (typeof localStorage !== "undefined") {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(authUser));
-    }
-    setUser(authUser);
-    return true;
-  }
-
-  function logout() {
-    if (typeof localStorage !== "undefined") {
-      localStorage.removeItem(STORAGE_KEY);
-    }
-    setUser(null);
-  }
-
-  return (
-    <AuthContext.Provider value={{ user, login, logout }}>
-      {children}
-    </AuthContext.Provider>
+  const state = useSyncExternalStore(
+    subscribe,
+    getSnapshot,
+    () => serverSnapshot, // SSR: always unauthenticated
   );
+
+  const value: AuthContextValue = {
+    user: state.user,
+    login: storeLogin,
+    logout: storeLogout,
+    isAdmin: state.user?.role === "Administrator",
+  };
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

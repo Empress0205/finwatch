@@ -29,6 +29,11 @@ services:
     environment:
       GROQ_API_KEY: ${GROQ_API_KEY}
       DATABASE_URL: postgresql://finwatch:${POSTGRES_PASSWORD}@postgres:5432/finwatch
+      # Signing key for access tokens — MUST be set in the server .env before
+      # this deploys, or sessions won't survive an API restart.
+      JWT_SECRET: ${JWT_SECRET}
+      # Optional: override the seeded admin password on first-ever startup.
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin1234}
     volumes:
       - reports_data:/app/backend/generated_reports
       - logs_data:/app/backend/logs

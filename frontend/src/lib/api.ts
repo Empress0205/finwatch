@@ -1,3 +1,5 @@
+import { authFetch, getAccessToken } from "./auth-store";
+
 function getApiBase(): string {
   const envUrl = import.meta.env.VITE_API_URL;
   if (envUrl) return envUrl;
@@ -233,7 +235,7 @@ async function get<T>(path: string, params?: Record<string, string | number>): P
       }
     });
   }
-  const res = await fetch(url.toString());
+  const res = await authFetch(url.toString());
   if (!res.ok) {
     throw new Error(`API ${res.status}: ${path}`);
   }
@@ -289,20 +291,22 @@ export const api = {
     get<ReportDetail>(`/reports/${id}`),
 
   markReviewed: (id: number) =>
-    fetch(`${API_BASE}/alerts/${id}/review`, { method: "PATCH" }).then((r) => {
+    authFetch(`${API_BASE}/alerts/${id}/review`, { method: "PATCH" }).then((r) => {
       if (!r.ok) throw new Error(`PATCH /alerts/${id}/review failed`);
       return r.json();
     }),
 
   triggerReport: (scope: ReportScope = "east_africa", periodType: ReportPeriodType = "daily") =>
-    fetch(`${API_BASE}/reports/generate`, {
+    authFetch(`${API_BASE}/reports/generate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ scope, period_type: periodType }),
     }).then((r) => r.json()),
 
-  reportPdfUrl:  (id: number) => `${API_BASE}/reports/${id}/pdf`,
-  reportDocxUrl: (id: number) => `${API_BASE}/reports/${id}/docx`,
+  // File downloads open via plain browser navigation, so the token rides as a
+  // query param (the backend accepts header or ?token= for these two routes).
+  reportPdfUrl:  (id: number) => `${API_BASE}/reports/${id}/pdf?token=${getAccessToken() ?? ""}`,
+  reportDocxUrl: (id: number) => `${API_BASE}/reports/${id}/docx?token=${getAccessToken() ?? ""}`,
 
   getFeeds: () => get<FeedsResponse>("/feeds"),
 
@@ -310,11 +314,34 @@ export const api = {
     get<SourceScorecard>("/feeds/scorecard", { days }),
 
   toggleFeed: (id: number) =>
-    fetch(`${API_BASE}/feeds/${id}/toggle`, { method: "PATCH" }).then((r) => {
+    authFetch(`${API_BASE}/feeds/${id}/toggle`, { method: "PATCH" }).then((r) => {
       if (!r.ok) throw new Error(`PATCH /feeds/${id}/toggle failed`);
       return r.json() as Promise<FeedConfig>;
     }),
+
+  // ── Admin: user access management ──────────────────────────────────────────
+  getUsers: () => get<{ users: AuthUserRow[] }>("/auth/users"),
+
+  revokeUser: (id: number) =>
+    authFetch(`${API_BASE}/auth/users/${id}/revoke`, { method: "POST" }).then((r) => {
+      if (!r.ok) throw new Error(`revoke user ${id} failed`);
+      return r.json();
+    }),
+
+  restoreUser: (id: number) =>
+    authFetch(`${API_BASE}/auth/users/${id}/restore`, { method: "POST" }).then((r) => {
+      if (!r.ok) throw new Error(`restore user ${id} failed`);
+      return r.json();
+    }),
 };
+
+export interface AuthUserRow {
+  id: number;
+  username: string;
+  role: string;
+  disabled: boolean;
+  active_sessions: number;
+}
 
 /** Format a DB datetime string as a human-readable relative time. */
 export function relativeTime(dateStr: string): string {

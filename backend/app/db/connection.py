@@ -209,8 +209,40 @@ def create_feed_config_table():
     conn.close()
 
 
+def create_auth_tables():
+    conn = connect_db()
+    cursor = conn.cursor()
+    pk = "SERIAL PRIMARY KEY" if IS_POSTGRES else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    cursor.execute(f"""
+        CREATE TABLE IF NOT EXISTS users (
+            id            {pk},
+            username      TEXT NOT NULL UNIQUE,
+            password_hash TEXT NOT NULL,
+            role          TEXT NOT NULL DEFAULT 'Analyst',
+            disabled      INTEGER NOT NULL DEFAULT 0,
+            created_at    TEXT
+        )
+    """)
+    cursor.execute(f"""
+        CREATE TABLE IF NOT EXISTS refresh_tokens (
+            id         {pk},
+            user_id    INTEGER NOT NULL,
+            token_hash TEXT NOT NULL UNIQUE,
+            expires_at TEXT NOT NULL,
+            revoked    INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_refresh_tokens_user ON refresh_tokens (user_id)"
+    )
+    conn.commit()
+    conn.close()
+
+
 # Initialize schema on first import — CREATE TABLE IF NOT EXISTS is idempotent
 create_table()
 migrate_db()
 create_reports_table()
 create_feed_config_table()
+create_auth_tables()

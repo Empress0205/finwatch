@@ -1,8 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AppLayout, Card, CardHeader } from "@/components/finwatch/AppLayout";
-import { useFeeds, useToggleFeed, useSourceScorecard } from "@/hooks/useNewsData";
-import { type FeedConfig, type SourceScore, relativeTime } from "@/lib/api";
-import { Rss, Wifi, WifiOff, Loader2 } from "lucide-react";
+import {
+  useFeeds, useToggleFeed, useSourceScorecard,
+  useUsers, useRevokeUser, useRestoreUser,
+} from "@/hooks/useNewsData";
+import { type FeedConfig, type SourceScore, type AuthUserRow, relativeTime } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
+import { Rss, Wifi, WifiOff, Loader2, ShieldCheck, ShieldX } from "lucide-react";
 
 export const Route = createFileRoute("/settings")({
   component: SettingsPage,
@@ -176,7 +180,104 @@ function SourceScorecardPanel() {
   );
 }
 
+function UserRow({ u, selfUsername }: { u: AuthUserRow; selfUsername: string }) {
+  const revoke = useRevokeUser();
+  const restore = useRestoreUser();
+  const isSelf = u.username === selfUsername;
+  const busy = revoke.isPending || restore.isPending;
+
+  return (
+    <tr className="border-t border-border/40">
+      <td className="py-2 pr-4 text-foreground">
+        {u.username}
+        {isSelf && <span className="ml-1.5 text-[9px] font-mono text-muted-foreground">(you)</span>}
+      </td>
+      <td className="py-2 pr-4 text-muted-foreground">{u.role}</td>
+      <td className="py-2 pr-4">
+        {u.disabled ? (
+          <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-[#ef4444]">
+            <ShieldX className="size-3" /> Revoked
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-[#22c55e]">
+            <ShieldCheck className="size-3" /> Active
+          </span>
+        )}
+      </td>
+      <td className="py-2 pr-4 text-right font-mono tabular-nums text-muted-foreground">
+        {u.active_sessions}
+      </td>
+      <td className="py-2 text-right">
+        {u.disabled ? (
+          <button
+            onClick={() => restore.mutate(u.id)}
+            disabled={busy}
+            className="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold border border-border hover:bg-muted/50 disabled:opacity-50 transition-colors"
+          >
+            {restore.isPending ? <Loader2 className="size-3 animate-spin" /> : "Restore"}
+          </button>
+        ) : (
+          <button
+            onClick={() => revoke.mutate(u.id)}
+            disabled={busy || isSelf}
+            title={isSelf ? "You cannot revoke your own account" : "Revoke access and end all sessions"}
+            className="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold border border-[#ef4444]/40 text-[#ef4444] hover:bg-[#ef4444]/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          >
+            {revoke.isPending ? <Loader2 className="size-3 animate-spin" /> : "Revoke"}
+          </button>
+        )}
+      </td>
+    </tr>
+  );
+}
+
+function UserManagementPanel({ selfUsername }: { selfUsername: string }) {
+  const { data, isLoading, isError } = useUsers();
+  const users = data?.users ?? [];
+
+  return (
+    <Card>
+      <CardHeader
+        title="User Access"
+        subtitle="ADMINISTRATOR ONLY · GRANT OR REVOKE ANALYST ACCESS"
+      />
+      {isLoading && (
+        <div className="px-5 py-6 flex items-center gap-2 text-muted-foreground">
+          <Loader2 size={14} className="animate-spin" />
+          <span className="text-[12px]">Loading users…</span>
+        </div>
+      )}
+      {isError && (
+        <div className="px-5 py-6 text-[12px] text-amber-500">Could not load users.</div>
+      )}
+      {!isLoading && !isError && (
+        <div className="px-5 py-4 overflow-x-auto">
+          <table className="w-full text-[11px]">
+            <thead>
+              <tr className="text-[9px] font-mono font-bold uppercase tracking-widest text-muted-foreground text-left">
+                <th className="pb-2 pr-4">User</th>
+                <th className="pb-2 pr-4">Role</th>
+                <th className="pb-2 pr-4">Status</th>
+                <th className="pb-2 pr-4 text-right">Sessions</th>
+                <th className="pb-2 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((u) => <UserRow key={u.id} u={u} selfUsername={selfUsername} />)}
+            </tbody>
+          </table>
+          <p className="mt-3 text-[10px] text-muted-foreground leading-relaxed">
+            Revoking disables the account and ends its active sessions (the user is
+            locked out within minutes, when their short-lived access token expires).
+          </p>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function SettingsPage() {
+  const { user, isAdmin } = useAuth();
   const { data, isLoading, isError } = useFeeds();
 
   const feeds = data?.feeds ?? [];
@@ -237,6 +338,8 @@ function SettingsPage() {
         </Card>
 
         <SourceScorecardPanel />
+
+        {isAdmin && <UserManagementPanel selfUsername={user?.username ?? ""} />}
       </div>
     </AppLayout>
   );

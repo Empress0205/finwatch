@@ -1,8 +1,9 @@
 import os
-from fastapi import APIRouter, HTTPException, Query, BackgroundTasks
+from fastapi import APIRouter, HTTPException, Query, BackgroundTasks, Depends
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from app.db.reports import api_get_reports, api_get_report_by_id
+from app.api.deps import get_current_user, get_user_header_or_query
 
 router = APIRouter()
 
@@ -21,6 +22,7 @@ def list_reports(
     offset:      int = Query(0, ge=0),
     scope:       str = Query(None),
     period_type: str = Query(None),
+    _user:       dict = Depends(get_current_user),
 ):
     if scope and scope not in VALID_SCOPES:
         raise HTTPException(status_code=400, detail=f"Invalid scope. Must be one of: {VALID_SCOPES}")
@@ -30,7 +32,7 @@ def list_reports(
 
 
 @router.get("/reports/{report_id}")
-def get_report(report_id: int):
+def get_report(report_id: int, _user: dict = Depends(get_current_user)):
     report = api_get_report_by_id(report_id)
     if not report:
         raise HTTPException(status_code=404, detail="Report not found")
@@ -38,7 +40,7 @@ def get_report(report_id: int):
 
 
 @router.get("/reports/{report_id}/pdf")
-def download_report_pdf(report_id: int):
+def download_report_pdf(report_id: int, _: dict = Depends(get_user_header_or_query)):
     report = api_get_report_by_id(report_id)
     if not report or not report.get("pdf_path"):
         raise HTTPException(status_code=404, detail="PDF not available for this report")
@@ -54,7 +56,7 @@ def download_report_pdf(report_id: int):
 
 
 @router.get("/reports/{report_id}/docx")
-def download_report_docx(report_id: int):
+def download_report_docx(report_id: int, _: dict = Depends(get_user_header_or_query)):
     report = api_get_report_by_id(report_id)
     if not report or not report.get("docx_path"):
         raise HTTPException(status_code=404, detail="DOCX not available for this report")
@@ -70,7 +72,8 @@ def download_report_docx(report_id: int):
 
 
 @router.post("/reports/generate")
-def trigger_report(req: GenerateRequest, background_tasks: BackgroundTasks):
+def trigger_report(req: GenerateRequest, background_tasks: BackgroundTasks,
+                   _user: dict = Depends(get_current_user)):
     if req.scope not in VALID_SCOPES:
         raise HTTPException(status_code=400, detail=f"Invalid scope: {req.scope!r}")
     if req.period_type not in VALID_PERIOD_TYPES:

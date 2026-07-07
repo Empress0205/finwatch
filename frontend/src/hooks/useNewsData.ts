@@ -126,6 +126,32 @@ export function useMarkReviewed() {
   });
 }
 
+export function useUsers(enabled = true) {
+  return useQuery({
+    queryKey: ["users"],
+    queryFn: () => api.getUsers(),
+    staleTime: 30_000,
+    retry: 1,
+    enabled,
+  });
+}
+
+export function useRevokeUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.revokeUser(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["users"] }),
+  });
+}
+
+export function useRestoreUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.restoreUser(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["users"] }),
+  });
+}
+
 export function useSourceScorecard(days = 90) {
   return useQuery({
     queryKey: ["source-scorecard", days],
