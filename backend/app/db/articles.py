@@ -381,6 +381,31 @@ def api_get_alerts_counts():
     return {"pending": pending, "reviewed": reviewed, "all": pending + reviewed}
 
 
+def bulk_mark_reviewed_before(hours: int) -> int:
+    """
+    Acknowledge the backlog: mark every alert currently in the queue
+    (relevant, real-AI critical/high — same filter as the alerts list) that
+    arrived more than `hours` ago as reviewed, leaving recent ones pending.
+    Uses collected_time (when it arrived), matching how it was written.
+    Returns the number of alerts marked. Nothing is deleted.
+    """
+    cutoff = (datetime.now() - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        f"""UPDATE articles SET reviewed = 1
+            WHERE severity_level IN ('critical', 'high')
+              AND reviewed = 0
+              AND collected_time < %s
+              {_RISK}""",
+        (cutoff,),
+    )
+    updated = cursor.rowcount
+    conn.commit()
+    conn.close()
+    return updated
+
+
 def mark_article_reviewed(article_id: int) -> bool:
     conn = connect_db()
     cursor = conn.cursor()

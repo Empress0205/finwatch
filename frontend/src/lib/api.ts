@@ -323,6 +323,16 @@ export const api = {
       return r.json();
     }),
 
+  reviewBacklog: (hours = 48) =>
+    authFetch(`${API_BASE}/alerts/review-backlog`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hours }),
+    }).then((r) => {
+      if (!r.ok) throw new Error("POST /alerts/review-backlog failed");
+      return r.json() as Promise<{ marked_reviewed: number; kept_recent_hours: number }>;
+    }),
+
   triggerReport: (scope: ReportScope = "east_africa", periodType: ReportPeriodType = "daily") =>
     authFetch(`${API_BASE}/reports/generate`, {
       method: "POST",

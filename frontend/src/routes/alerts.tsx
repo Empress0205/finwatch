@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import { AppLayout, Card } from "@/components/finwatch/AppLayout";
-import { ChevronRight, ChevronLeft, Calendar } from "lucide-react";
-import { useAlerts, useAlertsCounts, useDashboardStats, useMarkReviewed } from "@/hooks/useNewsData";
+import { ChevronRight, ChevronLeft, Calendar, CheckCheck, Loader2, X } from "lucide-react";
+import { useAlerts, useAlertsCounts, useDashboardStats, useMarkReviewed, useReviewBacklog } from "@/hooks/useNewsData";
 import { useSearchContext } from "@/lib/search-context";
 import { type ApiArticle } from "@/lib/api";
 import { FilterPill, ThreatCard, type Sev } from "@/components/finwatch/ThreatCard";
@@ -56,6 +56,20 @@ function AlertsPage() {
   const { data: counts }             = useAlertsCounts();
   const { data: statsData }          = useDashboardStats();
   const { mutate: markReviewed, isPending: isMarkingReviewed, variables: reviewingId } = useMarkReviewed();
+  const { mutate: reviewBacklog, isPending: isClearing } = useReviewBacklog();
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [clearResult, setClearResult] = useState<number | null>(null);
+
+  const BACKLOG_HOURS = 48;
+  function handleClearBacklog() {
+    reviewBacklog(BACKLOG_HOURS, {
+      onSuccess: (res) => {
+        setConfirmClear(false);
+        setClearResult(res.marked_reviewed);
+        setTimeout(() => setClearResult(null), 6000);
+      },
+    });
+  }
 
   // Mark alerts as seen — clears the sidebar badge
   useEffect(() => {
@@ -124,7 +138,7 @@ function AlertsPage() {
       </div>
 
       {/* Filter tabs */}
-      <div className="flex flex-wrap gap-2 mb-3">
+      <div className="flex flex-wrap items-center gap-2 mb-3">
         {TAB_CONFIG.map((tab) => {
           const active = activeTab === tab.key;
           const count  = tabCounts[tab.key];
@@ -151,7 +165,26 @@ function AlertsPage() {
             </button>
           );
         })}
+
+        {activeTab === "pending" && (counts?.pending ?? 0) > 0 && (
+          <button
+            onClick={() => setConfirmClear(true)}
+            disabled={isClearing}
+            className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium border border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground transition-colors disabled:opacity-50"
+            title="Mark alerts older than 48 hours as reviewed"
+          >
+            {isClearing ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCheck className="size-3.5" />}
+            Clear backlog · older than 48h
+          </button>
+        )}
       </div>
+
+      {clearResult !== null && (
+        <div className="mb-3 flex items-center gap-2 rounded-lg border border-[#22c55e]/30 bg-[#22c55e]/10 px-3 py-2 text-[12px] text-[#16a34a]">
+          <CheckCheck className="size-4 shrink-0" />
+          Marked {clearResult.toLocaleString()} older {clearResult === 1 ? "alert" : "alerts"} as reviewed. The last 48 hours stay in your queue.
+        </div>
+      )}
 
       {/* Severity filter */}
       <div className="flex flex-wrap gap-2 mb-3">
@@ -262,6 +295,52 @@ function AlertsPage() {
           >
             Next <ChevronRight size={14} />
           </button>
+        </div>
+      )}
+
+      {/* Confirm: clear backlog */}
+      {confirmClear && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/50" onClick={() => !isClearing && setConfirmClear(false)} />
+          <div className="relative w-full max-w-md rounded-xl border border-border bg-card shadow-xl">
+            <div className="flex items-start justify-between p-5 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="grid size-9 place-items-center rounded-full bg-[#c9a227]/15">
+                  <CheckCheck className="size-4.5 text-[#c9a227]" />
+                </div>
+                <h3 className="text-[15px] font-semibold text-foreground">Clear the alert backlog?</h3>
+              </div>
+              <button onClick={() => !isClearing && setConfirmClear(false)} className="text-muted-foreground hover:text-foreground">
+                <X className="size-4" />
+              </button>
+            </div>
+            <div className="px-5 pb-5">
+              <p className="text-[13px] text-muted-foreground leading-relaxed">
+                This marks every pending alert <span className="font-semibold text-foreground">older than 48 hours</span> as reviewed.
+                Alerts from the last 48 hours stay in your queue.
+              </p>
+              <p className="mt-2 text-[12px] text-muted-foreground/80">
+                Nothing is deleted — “reviewed” just means acknowledged, and you can still find them under the Reviewed tab.
+              </p>
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  onClick={() => setConfirmClear(false)}
+                  disabled={isClearing}
+                  className="px-3.5 py-2 rounded-lg text-[12px] font-medium bg-muted text-muted-foreground hover:bg-muted/80 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleClearBacklog}
+                  disabled={isClearing}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[12px] font-semibold bg-[#c9a227] text-black hover:bg-[#c9a227]/90 disabled:opacity-50"
+                >
+                  {isClearing ? <Loader2 className="size-3.5 animate-spin" /> : <CheckCheck className="size-3.5" />}
+                  Mark older than 48h reviewed
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </AppLayout>

@@ -1,8 +1,18 @@
 from typing import Optional
 from fastapi import APIRouter, HTTPException, Query
-from app.db.articles import api_get_alerts, api_get_alerts_counts, mark_article_reviewed
+from pydantic import BaseModel
+from app.db.articles import (
+    api_get_alerts,
+    api_get_alerts_counts,
+    mark_article_reviewed,
+    bulk_mark_reviewed_before,
+)
 
 router = APIRouter()
+
+
+class ReviewBacklogRequest(BaseModel):
+    hours: int = 48
 
 
 @router.get("/alerts/counts")
@@ -29,3 +39,11 @@ def review_alert(alert_id: int):
     if not ok:
         raise HTTPException(status_code=404, detail="Article not found")
     return {"id": alert_id, "reviewed": True}
+
+
+@router.post("/alerts/review-backlog")
+def review_backlog(req: ReviewBacklogRequest):
+    if req.hours < 1 or req.hours > 720:
+        raise HTTPException(status_code=400, detail="hours must be between 1 and 720")
+    marked = bulk_mark_reviewed_before(req.hours)
+    return {"marked_reviewed": marked, "kept_recent_hours": req.hours}

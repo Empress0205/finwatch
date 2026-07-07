@@ -135,6 +135,18 @@ export function useMarkReviewed() {
   });
 }
 
+export function useReviewBacklog() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (hours: number) => api.reviewBacklog(hours),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["alerts"] });
+      qc.invalidateQueries({ queryKey: ["alerts-counts"] });
+      qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
+    },
+  });
+}
+
 export function useChangePassword() {
   return useMutation({
     mutationFn: ({ current, next }: { current: string; next: string }) =>
