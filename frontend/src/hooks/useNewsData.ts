@@ -207,6 +207,23 @@ export function useToggleFeed() {
   });
 }
 
+export function useAddFeed() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ url, label, group }: { url: string; label: string; group: string }) =>
+      api.addFeed(url, label, group),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["feeds"] }),
+  });
+}
+
+export function useDeleteFeed() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.deleteFeed(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["feeds"] }),
+  });
+}
+
 export function useTriggerReport() {
   const qc = useQueryClient();
   return useMutation({

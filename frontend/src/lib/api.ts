@@ -156,6 +156,7 @@ export interface FeedConfig {
   last_success_at: string | null;
   last_error: string | null;
   last_error_at: string | null;
+  is_custom: boolean;
 }
 
 export interface FeedsResponse {
@@ -343,6 +344,25 @@ export const api = {
     authFetch(`${API_BASE}/feeds/${id}/toggle`, { method: "PATCH" }).then((r) => {
       if (!r.ok) throw new Error(`PATCH /feeds/${id}/toggle failed`);
       return r.json() as Promise<FeedConfig>;
+    }),
+
+  addFeed: (url: string, label: string, group: string) =>
+    authFetch(`${API_BASE}/feeds`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url, label, group }),
+    }).then(async (r) => {
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({}));
+        throw new Error(d.detail || "Could not add source");
+      }
+      return r.json() as Promise<FeedConfig>;
+    }),
+
+  deleteFeed: (id: number) =>
+    authFetch(`${API_BASE}/feeds/${id}`, { method: "DELETE" }).then((r) => {
+      if (!r.ok) throw new Error(`DELETE /feeds/${id} failed`);
+      return r.json();
     }),
 
   changePassword: (current_password: string, new_password: string) =>
