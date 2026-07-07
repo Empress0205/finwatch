@@ -8,6 +8,7 @@ import React from "react";
 import type { ReactNode } from "react";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useTheme } from "../../lib/theme-context";
+import { useFontScale } from "../../lib/font-scale-context";
 import { useAuth } from "../../lib/auth-context";
 import { IdleTimeout } from "./IdleTimeout";
 import { useAlerts, useReports } from "../../hooks/useNewsData";
@@ -75,6 +76,7 @@ export function AppLayout({
 }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const { theme, toggleTheme } = useTheme();
+  const { percent, increase, decrease, reset, canIncrease, canDecrease } = useFontScale();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const currentNav = nav.find((n) => n.to === path);
@@ -343,6 +345,39 @@ export function AppLayout({
                 {/* Clock — desktop only */}
                 <div className="hidden xl:block">
                   <LiveClock />
+                </div>
+
+                {/* Text size (accessibility) */}
+                <div
+                  className="flex items-center rounded border border-border/60"
+                  role="group"
+                  aria-label="Text size"
+                >
+                  <button
+                    onClick={decrease}
+                    disabled={!canDecrease}
+                    aria-label="Decrease text size"
+                    className="px-1.5 py-1 leading-none text-muted-foreground hover:text-foreground hover:bg-accent/50 disabled:opacity-30 disabled:hover:bg-transparent transition-colors rounded-l"
+                  >
+                    <span className="text-[11px] font-bold">A−</span>
+                  </button>
+                  <button
+                    onClick={reset}
+                    disabled={percent === 100}
+                    title="Reset text size to 100%"
+                    aria-label={`Text size ${percent} percent — click to reset`}
+                    className="px-1 min-w-[32px] text-[10px] font-mono tabular-nums text-muted-foreground hover:text-foreground disabled:hover:text-muted-foreground transition-colors"
+                  >
+                    {percent}%
+                  </button>
+                  <button
+                    onClick={increase}
+                    disabled={!canIncrease}
+                    aria-label="Increase text size"
+                    className="px-1.5 py-1 leading-none text-muted-foreground hover:text-foreground hover:bg-accent/50 disabled:opacity-30 disabled:hover:bg-transparent transition-colors rounded-r"
+                  >
+                    <span className="text-[15px] font-bold">A+</span>
+                  </button>
                 </div>
 
                 <button

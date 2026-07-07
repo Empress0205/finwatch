@@ -8,6 +8,7 @@ import {
   Scripts,
 } from "@tanstack/react-router";
 import { ThemeProvider } from "../lib/theme-context";
+import { FontScaleProvider } from "../lib/font-scale-context";
 import { AuthProvider } from "../lib/auth-context";
 import { SearchProvider } from "../lib/search-context";
 
@@ -124,11 +125,13 @@ function RootComponent() {
   return (
     <AuthProvider>
       <ThemeProvider>
-        <QueryClientProvider client={queryClient}>
-          <SearchProvider>
-            <Outlet />
-          </SearchProvider>
-        </QueryClientProvider>
+        <FontScaleProvider>
+          <QueryClientProvider client={queryClient}>
+            <SearchProvider>
+              <Outlet />
+            </SearchProvider>
+          </QueryClientProvider>
+        </FontScaleProvider>
       </ThemeProvider>
     </AuthProvider>
   );
