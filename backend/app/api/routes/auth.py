@@ -2,11 +2,13 @@ from fastapi import APIRouter, HTTPException, Depends, status
 from pydantic import BaseModel
 
 from app.db.users import (
-    authenticate, get_user_by_id, list_users,
+    authenticate, get_user_by_id, get_user_by_username, list_users,
     issue_refresh_token, validate_refresh_token, revoke_refresh_token,
-    revoke_all_user_tokens, set_user_disabled,
+    revoke_all_user_tokens, set_user_disabled, update_password,
 )
-from app.auth.security import create_access_token
+from app.auth.security import (
+    create_access_token, verify_password, hash_password, password_problems,
+)
 from app.api.deps import get_current_user, require_admin
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -19,6 +21,11 @@ class LoginIn(BaseModel):
 
 class TokenIn(BaseModel):
     refresh_token: str
+
+
+class ChangePasswordIn(BaseModel):
+    current_password: str
+    new_password: str
 
 
 def _session(user: dict) -> dict:
@@ -57,6 +64,24 @@ def logout(body: TokenIn):
 @router.get("/me")
 def me(user: dict = Depends(get_current_user)):
     return {"username": user["username"], "role": user["role"]}
+
+
+@router.post("/change-password")
+def change_password(body: ChangePasswordIn, user: dict = Depends(get_current_user)):
+    full = get_user_by_username(user["username"])
+    if not full or not verify_password(body.current_password, full["password_hash"]):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Current password is incorrect")
+    if body.new_password == body.current_password:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST,
+                            "New password must be different from the current one")
+    problems = password_problems(body.new_password, user["username"])
+    if problems:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Password must " + "; ".join(problems) + ".")
+
+    update_password(user["id"], hash_password(body.new_password))
+    revoke_all_user_tokens(user["id"])  # sign out every existing session
+    # Issue a fresh session so the current user stays logged in seamlessly.
+    return _session(user)
 
 
 # ── Admin: grant / revoke access ─────────────────────────────────────────────

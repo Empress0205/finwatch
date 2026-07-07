@@ -1,4 +1,4 @@
-import { authFetch, getAccessToken } from "./auth-store";
+import { authFetch, getAccessToken, applySession } from "./auth-store";
 
 function getApiBase(): string {
   const envUrl = import.meta.env.VITE_API_URL;
@@ -317,6 +317,21 @@ export const api = {
     authFetch(`${API_BASE}/feeds/${id}/toggle`, { method: "PATCH" }).then((r) => {
       if (!r.ok) throw new Error(`PATCH /feeds/${id}/toggle failed`);
       return r.json() as Promise<FeedConfig>;
+    }),
+
+  changePassword: (current_password: string, new_password: string) =>
+    authFetch(`${API_BASE}/auth/change-password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ current_password, new_password }),
+    }).then(async (r) => {
+      if (!r.ok) {
+        const d = await r.json().catch(() => ({}));
+        throw new Error(d.detail || "Password change failed");
+      }
+      const data = await r.json();
+      applySession(data.access_token, data.refresh_token, data.user);
+      return data;
     }),
 
   // ── Admin: user access management ──────────────────────────────────────────

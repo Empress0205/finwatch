@@ -65,6 +65,14 @@ def list_users() -> list[dict]:
              "disabled": bool(r[3]), "active_sessions": r[4]} for r in rows]
 
 
+def update_password(user_id: int, password_hash: str) -> None:
+    conn = connect_db()
+    cur = conn.cursor()
+    cur.execute("UPDATE users SET password_hash = %s WHERE id = %s", (password_hash, user_id))
+    conn.commit()
+    conn.close()
+
+
 def set_user_disabled(user_id: int, disabled: bool) -> None:
     conn = connect_db()
     cur = conn.cursor()

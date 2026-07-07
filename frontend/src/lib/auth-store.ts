@@ -76,6 +76,12 @@ export function clearSession() {
   persist();
 }
 
+// Replace the stored tokens after a server operation that rotates them
+// (e.g. changing password issues a fresh session).
+export function applySession(accessToken: string, refreshToken: string, user: AuthUser) {
+  setSession(accessToken, refreshToken, user);
+}
+
 // ── Auth API calls ───────────────────────────────────────────────────────────
 export async function login(username: string, password: string): Promise<void> {
   const res = await fetch(`${apiBase()}/auth/login`, {

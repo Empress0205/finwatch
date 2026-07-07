@@ -5,12 +5,32 @@ tokens are opaque random strings stored *hashed* in the database so they can
 be revoked — a plain JWT cannot be. See app/db/users.py for the refresh store.
 """
 import os
+import re
 import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
 
 import jwt
 import bcrypt
+
+MIN_PASSWORD_LEN = 10
+
+
+def password_problems(password: str, username: str = "") -> list[str]:
+    """Return a list of unmet requirements (empty means the password is strong
+    enough). Phrased to read after 'Password must ...'."""
+    problems = []
+    if len(password) < MIN_PASSWORD_LEN:
+        problems.append(f"be at least {MIN_PASSWORD_LEN} characters")
+    if not re.search(r"[a-z]", password):
+        problems.append("include a lowercase letter")
+    if not re.search(r"[A-Z]", password):
+        problems.append("include an uppercase letter")
+    if not re.search(r"[0-9]", password):
+        problems.append("include a number")
+    if username and username.lower() in password.lower():
+        problems.append("not contain your username")
+    return problems
 
 ALGORITHM = "HS256"
 ACCESS_TOKEN_TTL_MIN   = int(os.environ.get("ACCESS_TOKEN_TTL_MIN", "30"))

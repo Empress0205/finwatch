@@ -1,12 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AppLayout, Card, CardHeader } from "@/components/finwatch/AppLayout";
+import { useState } from "react";
 import {
   useFeeds, useToggleFeed, useSourceScorecard,
-  useUsers, useRevokeUser, useRestoreUser,
+  useUsers, useRevokeUser, useRestoreUser, useChangePassword,
 } from "@/hooks/useNewsData";
 import { type FeedConfig, type SourceScore, type AuthUserRow, relativeTime } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
-import { Rss, Wifi, WifiOff, Loader2, ShieldCheck, ShieldX } from "lucide-react";
+import { Rss, Wifi, WifiOff, Loader2, ShieldCheck, ShieldX, Check, X, KeyRound } from "lucide-react";
 
 export const Route = createFileRoute("/settings")({
   component: SettingsPage,
@@ -276,6 +277,94 @@ function UserManagementPanel({ selfUsername }: { selfUsername: string }) {
   );
 }
 
+function passwordChecks(pw: string, username: string) {
+  return [
+    { ok: pw.length >= 10, label: "At least 10 characters" },
+    { ok: /[a-z]/.test(pw), label: "A lowercase letter" },
+    { ok: /[A-Z]/.test(pw), label: "An uppercase letter" },
+    { ok: /[0-9]/.test(pw), label: "A number" },
+    { ok: pw.length > 0 && !pw.toLowerCase().includes(username.toLowerCase()), label: "Doesn't contain your username" },
+  ];
+}
+
+function ChangePasswordPanel({ username }: { username: string }) {
+  const change = useChangePassword();
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [done, setDone] = useState(false);
+
+  const checks = passwordChecks(next, username);
+  const allPass = checks.every((c) => c.ok);
+  const matches = next.length > 0 && next === confirm;
+  const canSubmit = current.length > 0 && allPass && matches && !change.isPending;
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setDone(false);
+    change.mutate(
+      { current, next },
+      {
+        onSuccess: () => {
+          setDone(true);
+          setCurrent(""); setNext(""); setConfirm("");
+        },
+      },
+    );
+  }
+
+  const inputCls = "w-full px-3.5 py-2 bg-muted border border-border rounded-xl text-foreground text-sm outline-none focus:border-primary/70 transition-colors";
+
+  return (
+    <Card>
+      <CardHeader title="Change Password" subtitle="UPDATE YOUR OWN SIGN-IN PASSWORD" />
+      <form onSubmit={submit} className="px-5 py-4 max-w-md space-y-3">
+        <input type="password" autoComplete="current-password" placeholder="Current password"
+          className={inputCls} value={current}
+          onChange={(e) => { setCurrent(e.target.value); setDone(false); }} />
+        <input type="password" autoComplete="new-password" placeholder="New password"
+          className={inputCls} value={next}
+          onChange={(e) => { setNext(e.target.value); setDone(false); }} />
+        <input type="password" autoComplete="new-password" placeholder="Confirm new password"
+          className={inputCls} value={confirm}
+          onChange={(e) => { setConfirm(e.target.value); setDone(false); }} />
+
+        {next.length > 0 && (
+          <ul className="space-y-1 pt-1">
+            {checks.map((c) => (
+              <li key={c.label} className="flex items-center gap-1.5 text-[11px]"
+                  style={{ color: c.ok ? "#22c55e" : "var(--color-muted-foreground)" }}>
+                {c.ok ? <Check className="size-3" /> : <X className="size-3" />} {c.label}
+              </li>
+            ))}
+            <li className="flex items-center gap-1.5 text-[11px]"
+                style={{ color: matches ? "#22c55e" : "var(--color-muted-foreground)" }}>
+              {matches ? <Check className="size-3" /> : <X className="size-3" />} Passwords match
+            </li>
+          </ul>
+        )}
+
+        {change.isError && (
+          <div className="text-[11px] text-[#ef4444] font-medium">
+            {change.error instanceof Error ? change.error.message : "Password change failed"}
+          </div>
+        )}
+        {done && (
+          <div className="flex items-center gap-1.5 text-[11px] text-[#22c55e] font-medium">
+            <ShieldCheck className="size-3.5" /> Password updated. Other sessions were signed out.
+          </div>
+        )}
+
+        <button type="submit" disabled={!canSubmit}
+          className="inline-flex items-center gap-1.5 px-4 py-2 text-[11px] font-bold uppercase tracking-wider rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed transition-colors">
+          {change.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <KeyRound className="size-3.5" />}
+          Update Password
+        </button>
+      </form>
+    </Card>
+  );
+}
+
 function SettingsPage() {
   const { user, isAdmin } = useAuth();
   const { data, isLoading, isError } = useFeeds();
@@ -338,6 +427,8 @@ function SettingsPage() {
         </Card>
 
         <SourceScorecardPanel />
+
+        <ChangePasswordPanel username={user?.username ?? ""} />
 
         {isAdmin && <UserManagementPanel selfUsername={user?.username ?? ""} />}
       </div>

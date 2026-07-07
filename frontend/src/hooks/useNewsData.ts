@@ -126,6 +126,13 @@ export function useMarkReviewed() {
   });
 }
 
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: ({ current, next }: { current: string; next: string }) =>
+      api.changePassword(current, next),
+  });
+}
+
 export function useUsers(enabled = true) {
   return useQuery({
     queryKey: ["users"],
