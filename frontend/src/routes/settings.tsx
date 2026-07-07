@@ -29,6 +29,46 @@ const GROUP_ORDER = [
   "Other",
 ];
 
+// ── Reusable confirmation dialog for sensitive actions ───────────────────────
+function ConfirmDialog({
+  open, title, message, confirmLabel, danger, onConfirm, onCancel,
+}: {
+  open: boolean;
+  title: string;
+  message: string;
+  confirmLabel: string;
+  danger?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4">
+      <div className="w-full max-w-sm bg-card border border-border rounded-3xl shadow-2xl p-6">
+        <h2 className="text-sm font-bold text-foreground mb-2">{title}</h2>
+        <p className="text-[12px] text-muted-foreground leading-relaxed mb-5">{message}</p>
+        <div className="flex gap-2">
+          <button
+            onClick={onCancel}
+            className="flex-1 py-2 text-[11px] font-bold uppercase tracking-wider rounded-xl border border-border text-muted-foreground hover:bg-muted/50 transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={onConfirm}
+            className={`flex-1 py-2 text-[11px] font-bold uppercase tracking-wider rounded-xl text-white transition-colors ${
+              danger ? "bg-[#ef4444] hover:bg-[#ef4444]/90" : "bg-primary text-primary-foreground hover:bg-primary/90"
+            }`}
+          >
+            {confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Data Sources tab ─────────────────────────────────────────────────────────
 function FeedHealthDot({ feed }: { feed: FeedConfig }) {
   if (feed.last_error) {
     return (
@@ -58,33 +98,53 @@ function FeedHealthDot({ feed }: { feed: FeedConfig }) {
 
 function FeedToggleRow({ feed }: { feed: FeedConfig }) {
   const { mutate, isPending } = useToggleFeed();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  // Disabling a live source blinds the early-warning system to it — confirm.
+  // Enabling is harmless, so it applies immediately.
+  const handleToggle = () => {
+    if (feed.enabled) setConfirmOpen(true);
+    else mutate(feed.id);
+  };
 
   return (
-    <div className="flex items-center justify-between py-2.5 border-b border-border/40 last:border-0">
-      <div className="flex items-center gap-2 min-w-0">
-        {feed.enabled
-          ? <Wifi size={11} className="shrink-0 text-[#22c55e]" />
-          : <WifiOff size={11} className="shrink-0 text-muted-foreground/40" />
-        }
-        <FeedHealthDot feed={feed} />
-        <span className="text-[11.5px] text-foreground truncate">{feed.label}</span>
+    <>
+      <div className="flex items-center justify-between py-2.5 border-b border-border/40 last:border-0">
+        <div className="flex items-center gap-2 min-w-0">
+          {feed.enabled
+            ? <Wifi size={11} className="shrink-0 text-[#22c55e]" />
+            : <WifiOff size={11} className="shrink-0 text-muted-foreground/40" />
+          }
+          <FeedHealthDot feed={feed} />
+          <span className="text-[11.5px] text-foreground truncate">{feed.label}</span>
+        </div>
+
+        <button
+          onClick={handleToggle}
+          disabled={isPending}
+          role="switch"
+          aria-checked={feed.enabled}
+          className={`relative ml-4 w-8 h-4 shrink-0 transition-colors disabled:opacity-50 ${
+            feed.enabled ? "bg-primary" : "bg-muted"
+          }`}
+        >
+          {isPending
+            ? <Loader2 size={10} className="absolute inset-0 m-auto animate-spin text-white" />
+            : <span className={`absolute top-0.5 size-3 bg-white transition-transform ${feed.enabled ? "translate-x-4" : "translate-x-0.5"}`} />
+          }
+        </button>
       </div>
 
-      <button
-        onClick={() => mutate(feed.id)}
-        disabled={isPending}
-        role="switch"
-        aria-checked={feed.enabled}
-        className={`relative ml-4 w-8 h-4 shrink-0 transition-colors disabled:opacity-50 ${
-          feed.enabled ? "bg-primary" : "bg-muted"
-        }`}
-      >
-        {isPending
-          ? <Loader2 size={10} className="absolute inset-0 m-auto animate-spin text-white" />
-          : <span className={`absolute top-0.5 size-3 bg-white transition-transform ${feed.enabled ? "translate-x-4" : "translate-x-0.5"}`} />
-        }
-      </button>
-    </div>
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Disable this source?"
+        message={`"${feed.label}" will stop being collected on the next ingestion cycle. The early-warning system won't see news from it until you re-enable it.`}
+        confirmLabel="Disable"
+        danger
+        onConfirm={() => { setConfirmOpen(false); mutate(feed.id); }}
+        onCancel={() => setConfirmOpen(false)}
+      />
+    </>
   );
 }
 
@@ -181,9 +241,70 @@ function SourceScorecardPanel() {
   );
 }
 
+function DataSourcesPanel() {
+  const { data, isLoading, isError } = useFeeds();
+  const feeds = data?.feeds ?? [];
+  const activeCount = feeds.filter((f) => f.enabled).length;
+  const failingCount = feeds.filter((f) => f.enabled && f.last_error).length;
+
+  const grouped = GROUP_ORDER.reduce<Record<string, FeedConfig[]>>((acc, g) => {
+    const group = feeds.filter((f) => f.group === g);
+    if (group.length > 0) acc[g] = group;
+    return acc;
+  }, {});
+  for (const f of feeds) {
+    if (!GROUP_ORDER.includes(f.group)) {
+      (grouped[f.group] ??= []).push(f);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader
+          title="News Data Sources"
+          subtitle={
+            isLoading
+              ? "LOADING FEEDS..."
+              : isError
+              ? "COULD NOT LOAD FEEDS — IS BACKEND RUNNING?"
+              : `${activeCount} OF ${feeds.length} FEEDS ACTIVE${failingCount > 0 ? `  ·  ${failingCount} FAILING` : ""}  ·  TOGGLES APPLY ON NEXT INGESTION CYCLE`
+          }
+        />
+
+        {isLoading && (
+          <div className="px-5 py-8 flex items-center gap-2 text-muted-foreground">
+            <Loader2 size={14} className="animate-spin" />
+            <span className="text-[12px]">Loading feed configuration…</span>
+          </div>
+        )}
+
+        {isError && (
+          <div className="px-5 py-6 flex items-center gap-2 text-amber-500">
+            <Rss size={14} />
+            <span className="text-[12px]">Backend offline — feed list unavailable</span>
+          </div>
+        )}
+
+        {!isLoading && !isError && (
+          <div className="px-5 py-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-10">
+            {Object.entries(grouped).map(([group, groupFeeds]) => (
+              <FeedGroup key={group} group={group} feeds={groupFeeds} />
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <SourceScorecardPanel />
+    </div>
+  );
+}
+
+// ── Users & Access tab (admin) ───────────────────────────────────────────────
 function UserRow({ u, selfUsername }: { u: AuthUserRow; selfUsername: string }) {
   const revoke = useRevokeUser();
   const restore = useRestoreUser();
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const isSelf = u.username === selfUsername;
   const busy = revoke.isPending || restore.isPending;
 
@@ -219,7 +340,7 @@ function UserRow({ u, selfUsername }: { u: AuthUserRow; selfUsername: string }) 
           </button>
         ) : (
           <button
-            onClick={() => revoke.mutate(u.id)}
+            onClick={() => setConfirmOpen(true)}
             disabled={busy || isSelf}
             title={isSelf ? "You cannot revoke your own account" : "Revoke access and end all sessions"}
             className="px-2.5 py-1 rounded-lg text-[10px] font-mono font-bold border border-[#ef4444]/40 text-[#ef4444] hover:bg-[#ef4444]/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
@@ -228,6 +349,16 @@ function UserRow({ u, selfUsername }: { u: AuthUserRow; selfUsername: string }) 
           </button>
         )}
       </td>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title={`Revoke ${u.username}?`}
+        message="This disables the account and signs out all their active sessions. They'll be locked out within minutes and cannot sign in until you restore them."
+        confirmLabel="Revoke access"
+        danger
+        onConfirm={() => { setConfirmOpen(false); revoke.mutate(u.id); }}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </tr>
   );
 }
@@ -277,6 +408,7 @@ function UserManagementPanel({ selfUsername }: { selfUsername: string }) {
   );
 }
 
+// ── Account tab ──────────────────────────────────────────────────────────────
 function passwordChecks(pw: string, username: string) {
   return [
     { ok: pw.length >= 10, label: "At least 10 characters" },
@@ -365,73 +497,44 @@ function ChangePasswordPanel({ username }: { username: string }) {
   );
 }
 
+// ── Page shell with tabs ─────────────────────────────────────────────────────
+type TabKey = "account" | "sources" | "users";
+
 function SettingsPage() {
   const { user, isAdmin } = useAuth();
-  const { data, isLoading, isError } = useFeeds();
+  const [tab, setTab] = useState<TabKey>("account");
 
-  const feeds = data?.feeds ?? [];
-  const activeCount = feeds.filter((f) => f.enabled).length;
-  const failingCount = feeds.filter((f) => f.enabled && f.last_error).length;
-
-  const grouped = GROUP_ORDER.reduce<Record<string, FeedConfig[]>>((acc, g) => {
-    const group = feeds.filter((f) => f.group === g);
-    if (group.length > 0) acc[g] = group;
-    return acc;
-  }, {});
-  // Never silently hide feeds whose group isn't in GROUP_ORDER
-  for (const f of feeds) {
-    if (!GROUP_ORDER.includes(f.group)) {
-      (grouped[f.group] ??= []).push(f);
-    }
-  }
+  const tabs: { key: TabKey; label: string }[] = [
+    { key: "account", label: "Account" },
+    { key: "sources", label: "Data Sources" },
+    ...(isAdmin ? [{ key: "users" as TabKey, label: "Users & Access" }] : []),
+  ];
 
   return (
     <AppLayout
       title="System Settings"
-      subtitle="DATA SOURCES  ·  FEED CONFIGURATION"
+      subtitle="ACCOUNT  ·  DATA SOURCES  ·  ACCESS"
     >
-      <div className="space-y-4">
-        <Card>
-          <CardHeader
-            title="News Data Sources"
-            subtitle={
-              isLoading
-                ? "LOADING FEEDS..."
-                : isError
-                ? "COULD NOT LOAD FEEDS — IS BACKEND RUNNING?"
-                : `${activeCount} OF ${feeds.length} FEEDS ACTIVE${failingCount > 0 ? `  ·  ${failingCount} FAILING` : ""}  ·  TOGGLES APPLY ON NEXT INGESTION CYCLE`
-            }
-          />
-
-          {isLoading && (
-            <div className="px-5 py-8 flex items-center gap-2 text-muted-foreground">
-              <Loader2 size={14} className="animate-spin" />
-              <span className="text-[12px]">Loading feed configuration…</span>
-            </div>
-          )}
-
-          {isError && (
-            <div className="px-5 py-6 flex items-center gap-2 text-amber-500">
-              <Rss size={14} />
-              <span className="text-[12px]">Backend offline — feed list unavailable</span>
-            </div>
-          )}
-
-          {!isLoading && !isError && (
-            <div className="px-5 py-4 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-x-10">
-              {Object.entries(grouped).map(([group, groupFeeds]) => (
-                <FeedGroup key={group} group={group} feeds={groupFeeds} />
-              ))}
-            </div>
-          )}
-        </Card>
-
-        <SourceScorecardPanel />
-
-        <ChangePasswordPanel username={user?.username ?? ""} />
-
-        {isAdmin && <UserManagementPanel selfUsername={user?.username ?? ""} />}
+      {/* Tab bar */}
+      <div className="flex gap-1 border-b border-border mb-5 overflow-x-auto">
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            onClick={() => setTab(t.key)}
+            className={`px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider whitespace-nowrap border-b-2 -mb-px transition-colors ${
+              tab === t.key
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
+
+      {tab === "account" && <ChangePasswordPanel username={user?.username ?? ""} />}
+      {tab === "sources" && <DataSourcesPanel />}
+      {tab === "users" && isAdmin && <UserManagementPanel selfUsername={user?.username ?? ""} />}
     </AppLayout>
   );
 }
