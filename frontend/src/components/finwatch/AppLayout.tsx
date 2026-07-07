@@ -198,7 +198,7 @@ export function AppLayout({
         {/* ── Sidebar ── */}
         <aside
           className={`
-            w-[200px] shrink-0 bg-sidebar text-sidebar-foreground flex flex-col
+            w-[256px] shrink-0 bg-sidebar text-sidebar-foreground flex flex-col
             fixed top-0 bottom-0 left-0 border-r border-sidebar-border/40 z-50
             transition-transform duration-200 ease-in-out
             ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
@@ -292,7 +292,7 @@ export function AppLayout({
         </aside>
 
         {/* ── Main Content ── */}
-        <div className="flex-1 flex flex-col min-h-screen ml-0 lg:ml-[200px] min-w-0 overflow-x-hidden">
+        <div className="flex-1 flex flex-col min-h-screen ml-0 lg:ml-[256px] min-w-0 overflow-x-hidden">
 
           {/* Top Bar */}
           <header className="bg-card/80 backdrop-blur-sm border-b border-border sticky top-0 z-40">
