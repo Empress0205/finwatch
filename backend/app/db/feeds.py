@@ -95,11 +95,58 @@ def init_feeds() -> None:
                     (url, label, group),
                 )
 
+    # Drop built-in feeds no longer configured, but never touch admin-added
+    # (is_custom) feeds — those are managed from the UI, not settings.FEEDS.
     placeholders = ", ".join(["%s"] * len(FEEDS))
-    cur.execute(f"DELETE FROM feed_config WHERE url NOT IN ({placeholders})", FEEDS)
+    cur.execute(
+        f"DELETE FROM feed_config WHERE is_custom = 0 AND url NOT IN ({placeholders})",
+        FEEDS,
+    )
 
     conn.commit()
     conn.close()
+
+
+def add_feed(url: str, label: str, group: str = "Custom") -> dict:
+    """Insert an admin-added feed (is_custom=1). Returns the new row; raises
+    ValueError if the URL already exists."""
+    conn = connect_db()
+    cur = conn.cursor()
+    cur.execute("SELECT id FROM feed_config WHERE url = %s", (url,))
+    if cur.fetchone():
+        conn.close()
+        raise ValueError("This feed URL is already configured.")
+    cur.execute(
+        "INSERT INTO feed_config (url, label, group_name, enabled, is_custom)"
+        " VALUES (%s, %s, %s, 1, 1)",
+        (url, label, group or "Custom"),
+    )
+    conn.commit()
+    cur.execute(
+        "SELECT id, url, label, group_name, enabled, last_success_at, last_error, last_error_at, is_custom"
+        " FROM feed_config WHERE url = %s",
+        (url,),
+    )
+    r = cur.fetchone()
+    conn.close()
+    return {"id": r[0], "url": r[1], "label": r[2], "group": r[3], "enabled": bool(r[4]),
+            "last_success_at": r[5], "last_error": r[6], "last_error_at": r[7], "is_custom": bool(r[8])}
+
+
+def delete_feed(feed_id: int) -> bool:
+    """Delete a custom feed. Returns False if it doesn't exist or is built-in
+    (built-in feeds are managed via settings.FEEDS, not deletable from the UI)."""
+    conn = connect_db()
+    cur = conn.cursor()
+    cur.execute("SELECT is_custom FROM feed_config WHERE id = %s", (feed_id,))
+    row = cur.fetchone()
+    if not row or not row[0]:
+        conn.close()
+        return False
+    cur.execute("DELETE FROM feed_config WHERE id = %s", (feed_id,))
+    conn.commit()
+    conn.close()
+    return True
 
 
 def record_feed_result(url: str, ok: bool, error: str | None = None) -> None:
@@ -126,7 +173,7 @@ def get_feeds() -> list[dict]:
     conn = connect_db()
     cur = conn.cursor()
     cur.execute(
-        "SELECT id, url, label, group_name, enabled, last_success_at, last_error, last_error_at"
+        "SELECT id, url, label, group_name, enabled, last_success_at, last_error, last_error_at, is_custom"
         " FROM feed_config ORDER BY group_name, label"
     )
     rows = cur.fetchall()
@@ -135,6 +182,7 @@ def get_feeds() -> list[dict]:
         {
             "id": r[0], "url": r[1], "label": r[2], "group": r[3], "enabled": bool(r[4]),
             "last_success_at": r[5], "last_error": r[6], "last_error_at": r[7],
+            "is_custom": bool(r[8]),
         }
         for r in rows
     ]

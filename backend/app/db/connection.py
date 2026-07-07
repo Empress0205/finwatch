@@ -193,10 +193,11 @@ def create_feed_config_table():
             enabled         INTEGER NOT NULL DEFAULT 1,
             last_success_at TEXT,
             last_error      TEXT,
-            last_error_at   TEXT
+            last_error_at   TEXT,
+            is_custom       INTEGER NOT NULL DEFAULT 0
         )
     """)
-    # Health columns added after initial schema — safe to re-run
+    # Columns added after initial schema — safe to re-run
     for col in ("last_success_at", "last_error", "last_error_at"):
         if IS_POSTGRES:
             cursor.execute(f"ALTER TABLE feed_config ADD COLUMN IF NOT EXISTS {col} TEXT")
@@ -205,6 +206,13 @@ def create_feed_config_table():
                 cursor.execute(f"ALTER TABLE feed_config ADD COLUMN {col} TEXT")
             except Exception:
                 pass
+    if IS_POSTGRES:
+        cursor.execute("ALTER TABLE feed_config ADD COLUMN IF NOT EXISTS is_custom INTEGER NOT NULL DEFAULT 0")
+    else:
+        try:
+            cursor.execute("ALTER TABLE feed_config ADD COLUMN is_custom INTEGER NOT NULL DEFAULT 0")
+        except Exception:
+            pass
     conn.commit()
     conn.close()
 
