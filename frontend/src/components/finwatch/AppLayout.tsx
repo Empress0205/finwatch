@@ -9,6 +9,7 @@ import type { ReactNode } from "react";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useTheme } from "../../lib/theme-context";
 import { useAuth } from "../../lib/auth-context";
+import { IdleTimeout } from "./IdleTimeout";
 import { useAlerts, useReports } from "../../hooks/useNewsData";
 import { useSearchContext } from "@/lib/search-context";
 import { relativeTime } from "@/lib/api";
@@ -183,6 +184,7 @@ export function AppLayout({
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
+      <IdleTimeout />
       <div className="flex flex-1">
 
         {/* ── Mobile overlay backdrop ── */}

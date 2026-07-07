@@ -17,6 +17,7 @@ function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const usernameRef = useRef<HTMLInputElement>(null);
 
@@ -27,6 +28,10 @@ function LoginPage() {
 
   useEffect(() => {
     usernameRef.current?.focus();
+    if (typeof sessionStorage !== "undefined" && sessionStorage.getItem("idle_logout")) {
+      sessionStorage.removeItem("idle_logout");
+      setNotice("You were signed out after 15 minutes of inactivity. Please sign in again.");
+    }
   }, []);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -64,6 +69,14 @@ function LoginPage() {
           </div>
 
           <div className="h-px bg-border w-full mb-6" />
+
+          {/* Inactivity notice */}
+          {notice && (
+            <div className="flex items-center gap-2 px-3 py-2.5 mb-4 bg-[#f97316]/10 border border-[#f97316]/20 rounded-xl">
+              <ShieldAlert className="w-4 h-4 text-[#f97316] shrink-0" />
+              <span className="text-xs text-[#f97316] font-medium">{notice}</span>
+            </div>
+          )}
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
