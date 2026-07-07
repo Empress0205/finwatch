@@ -1,6 +1,11 @@
 import json
 from datetime import datetime, timedelta
 from app.db.connection import connect_db, IS_POSTGRES
+from app.config.settings import RISK_RELEVANCE_SQL
+
+# The alerts queue is a risk surface, so it uses the same relevance +
+# real-AI-only filter as the scores (see settings.RISK_RELEVANCE_SQL).
+_RISK = f"AND {RISK_RELEVANCE_SQL}"
 
 API_COLS = [
     "id", "title", "link", "source", "published_time", "collected_time",
@@ -324,7 +329,7 @@ def api_get_article_by_id(article_id: int):
 def api_get_alerts(limit=20, offset=0, search=None, reviewed=None, severity=None, date_from=None):
     conn = connect_db()
     cursor = conn.cursor()
-    where = "WHERE severity_level IN ('critical', 'high')"
+    where = f"WHERE severity_level IN ('critical', 'high') {_RISK}"
     params: list = []
     if reviewed is not None:
         where += " AND reviewed = %s"
@@ -357,11 +362,11 @@ def api_get_alerts_counts():
     conn = connect_db()
     cursor = conn.cursor()
     cursor.execute(
-        "SELECT COUNT(*) FROM articles WHERE severity_level IN ('critical','high') AND reviewed = 0"
+        f"SELECT COUNT(*) FROM articles WHERE severity_level IN ('critical','high') AND reviewed = 0 {_RISK}"
     )
     pending = cursor.fetchone()[0]
     cursor.execute(
-        "SELECT COUNT(*) FROM articles WHERE severity_level IN ('critical','high') AND reviewed = 1"
+        f"SELECT COUNT(*) FROM articles WHERE severity_level IN ('critical','high') AND reviewed = 1 {_RISK}"
     )
     reviewed = cursor.fetchone()[0]
     conn.close()

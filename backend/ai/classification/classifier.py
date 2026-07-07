@@ -65,6 +65,13 @@ def classify_by_keywords(title: str, content: str) -> dict:
     else:
         africa_relevance = 20
 
+    # Guardrail: the keyword classifier is a crude last resort. It must never
+    # raise a critical/high alarm on an article that isn't even about the
+    # Tanzanian/African economy — those false alarms are exactly what polluted
+    # the risk view. If it's off-topic, cap the severity.
+    if relevance < 40 and africa_relevance < 50 and severity in ("critical", "high"):
+        severity = "medium"
+
     tag_map = {
         "FX":             ["exchange rate", "fx", "forex", "dollar", "currency", "tzs"],
         "Inflation":      ["inflation", "cpi", "price"],

@@ -119,6 +119,19 @@ RISK_CATEGORIES = [
     "External Sector", "Macro", "Credit",
 ]
 
+# Read-side risk filter (SQL fragment, no bound params — safe to inline).
+# An article only counts toward the composite risk score, sector scores,
+# affected-sectors evidence, dashboard alarm counts and the alerts queue when:
+#   1. it is genuinely relevant to the Tanzanian/East-African economy, and
+#   2. it was classified by the real AI — NOT the crude keyword fallback, whose
+#      severity is an unreliable guess that over-produces false "critical"s.
+# This is a display/scoring filter only: nothing is deleted, every article is
+# still collected and stored, and relaxing the thresholds instantly restores it.
+RISK_RELEVANCE_SQL = (
+    "(tanzania_relevance >= 40 OR africa_relevance >= 50) "
+    "AND COALESCE(used_fallback_classifier, 0) = 0"
+)
+
 SEVERITY_LEVELS = ["critical", "high", "medium", "low", "info"]
 
 INGESTION_INTERVAL = 5  # minutes

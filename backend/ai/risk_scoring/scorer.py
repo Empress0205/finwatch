@@ -1,7 +1,11 @@
 from datetime import datetime, timedelta, timezone
 from app.db.connection import connect_db, IS_POSTGRES
+from app.config.settings import RISK_RELEVANCE_SQL
 
 SEVERITY_PTS = {"critical": 3, "high": 2, "medium": 1}
+
+# Only relevant, real-AI-classified articles count toward any risk surface.
+_RISK = f"AND {RISK_RELEVANCE_SQL}"
 
 # SQL fragments that differ between PostgreSQL and SQLite
 if IS_POSTGRES:
@@ -75,6 +79,7 @@ def _fetch_period_scores(cursor, date_from: str, date_to: str = None) -> dict:
           AND published_time IS NOT NULL
           AND published_time >= %s
           AND {_STALE}
+          {_RISK}
     """
     params = [date_from]
     if date_to:
@@ -113,6 +118,7 @@ def _compute_composite_risk(cursor) -> tuple[int, str, int]:
         WHERE published_time IS NOT NULL
           AND published_time >= {_7DAYS}
           AND {_STALE}
+          {_RISK}
     """)
     total_count = cursor.fetchone()[0] or 0
     max_possible = max(total_count * 3, 1)
@@ -125,6 +131,7 @@ def _compute_composite_risk(cursor) -> tuple[int, str, int]:
         WHERE published_time IS NOT NULL
           AND published_time >= {_7DAYS}
           AND {_STALE}
+          {_RISK}
           AND severity_level IN ('critical', 'high', 'medium')
     """)
     rows = cursor.fetchall()
@@ -167,6 +174,7 @@ def api_get_risk_history(weeks: int = 12) -> dict:
         WHERE published_time IS NOT NULL
           AND published_time >= %s
           AND {_STALE}
+          {_RISK}
     """, [date_from])
     rows = cursor.fetchall()
     conn.close()
@@ -234,6 +242,7 @@ def api_get_affected_sectors(days: int = 7) -> dict:
           AND published_time >= %s
           AND severity_level IN ('critical', 'high')
           AND {_STALE}
+          {_RISK}
         ORDER BY CASE severity_level WHEN 'critical' THEN 0 ELSE 1 END,
                  published_time DESC
     """, [cutoff])
@@ -276,7 +285,7 @@ def api_get_risk_scores() -> dict:
     previous = _fetch_period_scores(cursor, cutoff_14, cutoff_7)
 
     if not current:
-        cursor.execute("""
+        cursor.execute(f"""
             SELECT risk_category,
                    COUNT(*) AS article_count,
                    AVG(confidence_score) AS avg_confidence,
@@ -285,6 +294,7 @@ def api_get_risk_scores() -> dict:
                    SUM(CASE WHEN severity_level = 'medium'   THEN 1 ELSE 0 END) AS medium_count
             FROM articles
             WHERE risk_category IS NOT NULL AND risk_category != ''
+              {_RISK}
             GROUP BY risk_category
         """)
         cols = ["name", "article_count", "avg_confidence", "critical_count", "high_count", "medium_count"]
@@ -316,12 +326,12 @@ def api_get_dashboard_stats() -> dict:
     total = cursor.fetchone()[0]
 
     cursor.execute(
-        "SELECT COUNT(*) FROM articles WHERE severity_level = 'critical' AND reviewed = 0"
+        f"SELECT COUNT(*) FROM articles WHERE severity_level = 'critical' AND reviewed = 0 {_RISK}"
     )
     critical_count = cursor.fetchone()[0]
 
     cursor.execute(
-        "SELECT COUNT(*) FROM articles WHERE severity_level IN ('critical','high') AND reviewed = 0"
+        f"SELECT COUNT(*) FROM articles WHERE severity_level IN ('critical','high') AND reviewed = 0 {_RISK}"
     )
     high_risk_count = cursor.fetchone()[0]
 
@@ -336,9 +346,10 @@ def api_get_dashboard_stats() -> dict:
     )
     summarized = cursor.fetchone()[0]
 
-    cursor.execute("""
+    cursor.execute(f"""
         SELECT risk_category, COUNT(*) AS cnt
         FROM articles WHERE risk_category IS NOT NULL AND risk_category != ''
+          {_RISK}
         GROUP BY risk_category ORDER BY cnt DESC LIMIT 1
     """)
     top_row = cursor.fetchone()
