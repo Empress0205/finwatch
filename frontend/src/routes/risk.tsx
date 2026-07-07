@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { AppLayout, Card, CardHeader } from "@/components/finwatch/AppLayout";
-import { TrendingUp, TrendingDown, Minus, Loader2 } from "lucide-react";
+import { TrendingUp, TrendingDown, Minus, Loader2, CheckCircle2, ExternalLink } from "lucide-react";
 import {
   BarChart,
   Bar,
@@ -14,8 +14,9 @@ import {
   ReferenceLine,
 } from "recharts";
 import { useChartTheme } from "@/components/finwatch/ChartCard";
-import { useRiskScores, useRiskHistory } from "@/hooks/useNewsData";
-import type { RiskHistoryWeek } from "@/lib/api";
+import { useRiskScores, useRiskHistory, useAffectedSectors } from "@/hooks/useNewsData";
+import { SEV_COLOR, SEV_LABEL } from "@/components/finwatch/ThreatCard";
+import { relativeTime, type RiskHistoryWeek } from "@/lib/api";
 
 export const Route = createFileRoute("/risk")({
   component: RiskPage,
@@ -136,6 +137,83 @@ function RiskClimatePanel() {
   );
 }
 
+function AffectedSectorsThisWeek() {
+  const { data, isLoading } = useAffectedSectors(7);
+  const sectors = data?.sectors ?? [];
+
+  return (
+    <Card>
+      <CardHeader
+        title="Affected Sectors — This Week"
+        subtitle="Risk categories with high or critical news in the last 7 days, and the developments that flagged them"
+      />
+      <div className="p-6 pt-2">
+        {isLoading ? (
+          <div className="flex items-center gap-2 text-muted-foreground text-[12px] py-4">
+            <Loader2 className="size-4 animate-spin" /> Loading affected sectors…
+          </div>
+        ) : sectors.length === 0 ? (
+          <div className="flex items-center gap-2 text-[12px] text-[#22c55e] py-4">
+            <CheckCircle2 className="size-4 shrink-0" />
+            No sectors flagged in the last 7 days — every monitored category is at medium severity or below.
+          </div>
+        ) : (
+          <div className="space-y-6">
+            {sectors.map((s) => {
+              const c = SEV_COLOR[s.worst_severity];
+              return (
+                <div key={s.category}>
+                  <div className="flex items-center gap-2 mb-2.5">
+                    <span className="size-2 rounded-full shrink-0" style={{ background: c }} />
+                    <span className="text-[13px] font-bold text-foreground">{s.category}</span>
+                    <span className="text-[10px] font-mono text-muted-foreground">
+                      {[
+                        s.critical_count > 0 ? `${s.critical_count} critical` : null,
+                        s.high_count > 0 ? `${s.high_count} high` : null,
+                      ].filter(Boolean).join(" · ")}
+                    </span>
+                  </div>
+                  <div className="space-y-2 pl-3.5 border-l-2" style={{ borderColor: `${c}40` }}>
+                    {s.articles.map((a) => (
+                      <div key={a.id} className="flex items-start gap-2">
+                        <span
+                          className="mt-0.5 px-1.5 py-0.5 rounded text-[8px] font-mono font-bold uppercase tracking-wider shrink-0"
+                          style={{ background: `${SEV_COLOR[a.severity_level]}18`, color: SEV_COLOR[a.severity_level] }}
+                        >
+                          {SEV_LABEL[a.severity_level]}
+                        </span>
+                        <div className="min-w-0">
+                          <a
+                            href={a.link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[12px] text-foreground hover:text-primary transition-colors break-words inline-flex items-start gap-1"
+                          >
+                            {a.title}
+                            <ExternalLink className="size-3 shrink-0 mt-0.5 opacity-40" />
+                          </a>
+                          <div className="text-[9.5px] font-mono text-muted-foreground/70 mt-0.5">
+                            {a.source} · {relativeTime(a.published_time)}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                    {s.article_count > s.articles.length && (
+                      <div className="text-[10px] text-muted-foreground/60 font-mono">
+                        + {s.article_count - s.articles.length} more in this sector
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 function RiskPage() {
   const chartTheme = useChartTheme();
   const navigate = useNavigate();
@@ -153,6 +231,11 @@ function RiskPage() {
       subtitle="Sector risk over the last 7 days, and how the overall climate evolved week by week"
       classified
     >
+      {/* At-a-glance: which sectors are flagged this week and why */}
+      <div className="mb-4">
+        <AffectedSectorsThisWeek />
+      </div>
+
       {isLoading && (
         <div className="flex items-center justify-center h-48 text-muted-foreground gap-2 text-sm font-mono">
           <Loader2 className="size-4 animate-spin" />

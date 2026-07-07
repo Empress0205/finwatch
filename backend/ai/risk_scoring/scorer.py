@@ -216,6 +216,54 @@ def api_get_risk_history(weeks: int = 12) -> dict:
     return {"weeks": out, "low_coverage_threshold": low_threshold}
 
 
+def api_get_affected_sectors(days: int = 7) -> dict:
+    """
+    Risk categories with at least one high/critical article in the last `days`
+    — the same "affected" definition the composite score's breadth bonus uses —
+    each with the specific articles that flagged it (the evidence). Sectors with
+    critical items rank first, then by how many flagging articles they have.
+    """
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute(f"""
+        SELECT risk_category, id, title, severity_level, published_time, source, link
+        FROM articles
+        WHERE risk_category IS NOT NULL AND risk_category != ''
+          AND published_time IS NOT NULL
+          AND published_time >= %s
+          AND severity_level IN ('critical', 'high')
+          AND {_STALE}
+        ORDER BY CASE severity_level WHEN 'critical' THEN 0 ELSE 1 END,
+                 published_time DESC
+    """, [cutoff])
+    rows = cursor.fetchall()
+    conn.close()
+
+    sectors: dict = {}
+    for cat, aid, title, sev, published, source, link in rows:
+        s = sectors.setdefault(cat, {
+            "category": cat, "critical_count": 0, "high_count": 0, "articles": [],
+        })
+        if sev == "critical":
+            s["critical_count"] += 1
+        else:
+            s["high_count"] += 1
+        if len(s["articles"]) < 8:  # cap the evidence list; counts stay complete
+            s["articles"].append({
+                "id": aid, "title": title, "severity_level": sev,
+                "published_time": published, "source": source, "link": link,
+            })
+
+    out = []
+    for s in sectors.values():
+        s["article_count"] = s["critical_count"] + s["high_count"]
+        s["worst_severity"] = "critical" if s["critical_count"] > 0 else "high"
+        out.append(s)
+    out.sort(key=lambda x: (0 if x["worst_severity"] == "critical" else 1, -x["article_count"]))
+    return {"days": days, "sectors": out}
+
+
 def api_get_risk_scores() -> dict:
     now = datetime.now(timezone.utc)
     cutoff_7  = (now - timedelta(days=7)).strftime("%Y-%m-%d %H:%M:%S")

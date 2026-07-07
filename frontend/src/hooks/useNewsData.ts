@@ -68,6 +68,15 @@ export function useRiskHistory(weeks = 12) {
   });
 }
 
+export function useAffectedSectors(days = 7) {
+  return useQuery({
+    queryKey: ["affected-sectors", days],
+    queryFn: () => api.getAffectedSectors(days),
+    staleTime: 60_000,
+    retry: 1,
+  });
+}
+
 export function useDashboardStats() {
   return useQuery({
     queryKey: ["dashboard-stats"],

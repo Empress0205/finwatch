@@ -215,6 +215,29 @@ export interface RiskHistoryResponse {
   low_coverage_threshold: number;
 }
 
+export interface AffectedSectorArticle {
+  id: number;
+  title: string;
+  severity_level: "critical" | "high";
+  published_time: string;
+  source: string;
+  link: string;
+}
+
+export interface AffectedSector {
+  category: string;
+  critical_count: number;
+  high_count: number;
+  article_count: number;
+  worst_severity: "critical" | "high";
+  articles: AffectedSectorArticle[];
+}
+
+export interface AffectedSectorsResponse {
+  days: number;
+  sectors: AffectedSector[];
+}
+
 export interface ArticleStats {
   total: number;
   unique_sources: number;
@@ -272,6 +295,9 @@ export const api = {
 
   getRiskHistory: (weeks = 12) =>
     get<RiskHistoryResponse>("/risk-history", { weeks }),
+
+  getAffectedSectors: (days = 7) =>
+    get<AffectedSectorsResponse>("/affected-sectors", { days }),
 
   getDashboardStats: () =>
     get<DashboardStats>("/dashboard/stats"),
