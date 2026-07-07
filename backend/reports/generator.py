@@ -17,8 +17,9 @@ from reports.docx_builder import generate_docx
 
 EAT_OFFSET = timedelta(hours=3)  # UTC+3
 
-SCOPES = ("east_africa", "africa", "global")
+SCOPES = ("tanzania", "east_africa", "africa", "global")
 SCOPE_LABELS = {
+    "tanzania":    "Tanzania",
     "east_africa": "East Africa",
     "africa":      "Africa",
     "global":      "Global",

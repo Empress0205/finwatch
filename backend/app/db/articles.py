@@ -135,10 +135,18 @@ def get_articles_for_period(date_from: str, date_to: str, scope: str = "east_afr
     cursor = conn.cursor()
 
     scope_filter = ""
-    if scope == "east_africa":
+    if scope == "tanzania":
+        # Tightest scope: a purely national brief — only articles strongly
+        # about Tanzania's economy, whoever published them.
+        scope_filter = "AND tanzania_relevance >= 80"
+    elif scope == "east_africa":
         scope_filter = "AND tanzania_relevance >= 60"
     elif scope == "africa":
         scope_filter = "AND (africa_relevance >= 40 OR tanzania_relevance >= 60)"
+
+    # Reports are built only from real-AI-analysed articles, never the crude
+    # keyword fallback (whose labels are unreliable guesses).
+    scope_filter += " AND COALESCE(used_fallback_classifier, 0) = 0"
 
     # Date-diff expression differs between SQLite and PostgreSQL
     if IS_POSTGRES:

@@ -20,6 +20,11 @@ const LIMIT = 10;
 
 const SCOPES: { key: ReportScope; label: string; description: string }[] = [
   {
+    key:         "tanzania",
+    label:       "Tanzania",
+    description: "Purely national — strongly Tanzania-focused articles only",
+  },
+  {
     key:         "east_africa",
     label:       "East Africa",
     description: "Tanzania, Kenya, Uganda, Rwanda, EAC",
@@ -336,7 +341,7 @@ function ReportsPage() {
       <div className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-2">
         Step 1 — Select a scope
       </div>
-      <div className="grid grid-cols-3 gap-3 mb-5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
         {SCOPES.map((s) => (
           <button
             key={s.key}

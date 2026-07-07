@@ -7,7 +7,7 @@ from app.api.deps import get_current_user, get_user_header_or_query
 
 router = APIRouter()
 
-VALID_SCOPES       = {"east_africa", "africa", "global"}
+VALID_SCOPES       = {"tanzania", "east_africa", "africa", "global"}
 VALID_PERIOD_TYPES = {"daily", "weekly", "monthly"}
 
 

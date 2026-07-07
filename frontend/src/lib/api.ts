@@ -38,7 +38,7 @@ export interface ApiArticle {
   used_fallback_classifier?: boolean | number;
 }
 
-export type ReportScope      = "east_africa" | "africa" | "global";
+export type ReportScope      = "tanzania" | "east_africa" | "africa" | "global";
 export type ReportPeriodType = "daily" | "weekly" | "monthly";
 
 export interface ArticlesResponse {
