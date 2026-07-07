@@ -64,7 +64,7 @@ function LoginPage() {
               Bank of Tanzania
             </h1>
             <p className="text-xs text-muted-foreground mt-1 text-center font-medium">
-              Crisis Intelligence Platform
+              Financial Stability Intelligence
             </p>
           </div>
 

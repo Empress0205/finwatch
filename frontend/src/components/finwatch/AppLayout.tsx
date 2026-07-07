@@ -2,7 +2,7 @@ import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import {
   LayoutDashboard, Newspaper, ShieldAlert, Bell, FileText,
   CheckSquare, TrendingUp, MapPin, Settings, Moon, Sun,
-  ChevronRight, Search, LogOut, ChevronDown, X, Menu, AlertTriangle,
+  Search, LogOut, X, Menu, AlertTriangle,
 } from "lucide-react";
 import React from "react";
 import type { ReactNode } from "react";
@@ -53,11 +53,11 @@ function LiveClock() {
   const h = String(time.getHours()).padStart(2, "0");
   const m = String(time.getMinutes()).padStart(2, "0");
   const s = String(time.getSeconds()).padStart(2, "0");
-  const ampm = time.getHours() >= 12 ? "PM" : "AM";
 
+  // 24-hour clock (EAT) — no AM/PM, which would contradict a 24-hour reading.
   return (
     <span className="font-mono tabular-nums text-[10.5px] text-muted-foreground">
-      {day}, {month} {date}, {year} - {h}:{m}:{s} {ampm}
+      {day}, {month} {date}, {year} · {h}:{m}:{s}
     </span>
   );
 }
@@ -216,7 +216,7 @@ export function AppLayout({
                   Bank of Tanzania
                 </div>
                 <div className="text-[7.5px] tracking-[0.12em] text-sidebar-foreground/60 uppercase mt-1 font-medium whitespace-nowrap">
-                  AI Crisis Intelligence
+                  Financial Stability Intelligence
                 </div>
               </div>
             </div>
@@ -267,9 +267,9 @@ export function AppLayout({
             })}
           </nav>
 
-          {/* User info */}
+          {/* User info + sign out */}
           <div className="border-t border-sidebar-border/25 px-4 py-3">
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2.5 mb-2.5">
               <div className="size-8 bg-[#c9a227]/15 border border-[#c9a227]/30 text-[#c9a227] text-[10px] font-extrabold flex items-center justify-center font-mono rounded-lg shrink-0">
                 {user.username.split(".").map((w) => w[0]?.toUpperCase()).join("")}
               </div>
@@ -282,6 +282,12 @@ export function AppLayout({
                 </div>
               </div>
             </div>
+            <button
+              onClick={() => { logout(); navigate({ to: "/login" }); }}
+              className="w-full flex items-center justify-center gap-1.5 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg border border-sidebar-border/40 text-sidebar-foreground/80 hover:bg-sidebar-accent/50 hover:text-sidebar-accent-foreground transition-colors"
+            >
+              <LogOut className="size-3" /> Sign out
+            </button>
           </div>
         </aside>
 
@@ -301,12 +307,11 @@ export function AppLayout({
                 <Menu className="size-4" />
               </button>
 
-              {/* Breadcrumb */}
+              {/* Page title */}
               <div className="flex items-center gap-1.5 shrink-0 min-w-0">
                 <span className="text-[13px] font-bold text-foreground tracking-tight truncate max-w-[120px] sm:max-w-none">
                   {title}
                 </span>
-                <ChevronRight className="size-3.5 text-muted-foreground/50 shrink-0" />
               </div>
 
               {/* Search bar — hidden on small screens */}
@@ -482,33 +487,6 @@ export function AppLayout({
                   )}
                 </div>
 
-                {/* User + logout — desktop only */}
-                <div className="hidden sm:flex items-center gap-2">
-                  <div className="w-px h-5 bg-border/50" />
-                  <div className="flex items-center gap-2 cursor-pointer group">
-                    <div className="size-7 bg-primary/15 border border-primary/25 text-primary text-[9px] font-bold flex items-center justify-center font-mono rounded-full shrink-0">
-                      {user.username.split(".").map((w) => w[0]?.toUpperCase()).join("")}
-                    </div>
-                    <div className="hidden lg:block">
-                      <div className="text-[11px] font-semibold leading-none text-foreground">
-                        {displayName.short}
-                      </div>
-                      <div className="text-[8.5px] text-muted-foreground mt-0.5 font-mono">
-                        Analyst
-                      </div>
-                    </div>
-                    <ChevronDown className="hidden lg:block size-3 text-muted-foreground/50 group-hover:text-muted-foreground transition-colors" />
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => { logout(); navigate({ to: "/login" }); }}
-                  className="p-1.5 hover:bg-accent/50 transition-colors text-muted-foreground hover:text-foreground rounded"
-                  aria-label="Sign out"
-                  title="Sign out"
-                >
-                  <LogOut className="size-3.5" />
-                </button>
               </div>
             </div>
 
