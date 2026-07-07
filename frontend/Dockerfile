@@ -4,7 +4,9 @@ FROM node:20-alpine AS build
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm ci
+# Retry on transient network drops (ECONNRESET) — arm64 runs under QEMU and is
+# especially prone to them; a single blip must not fail the whole build.
+RUN npm ci --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000 --fetch-timeout=600000
 
 COPY . .
 RUN npm run build
@@ -16,7 +18,7 @@ FROM node:20-alpine AS deps
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm ci --omit=dev
+RUN npm ci --omit=dev --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000 --fetch-timeout=600000
 
 # ── Stage 3: runtime ─────────────────────────────────────────────────────────
 FROM node:20-alpine
