@@ -192,7 +192,7 @@ function TanzaniaPage() {
                   </span>
                 )}
                 Tanzania-relevant alert{criticalCount + highCount !== 1 ? "s" : ""} detected.{" "}
-                {topChannels.length > 0 && (
+                {topChannels.length > 0 && topChannels[0][0] !== "General" && (
                   <>Primary transmission via <strong>{topChannels[0][0]}</strong>.</>
                 )}
               </div>
