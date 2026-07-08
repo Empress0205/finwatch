@@ -129,7 +129,7 @@ function DashboardPage() {
             driving news are shown in full. */}
         <Link to="/risk" className="block rounded-2xl transition-transform hover:-translate-y-0.5">
           <StatCard
-            label="7-Day Alert Level"
+            label="Overall Risk Level · 7 Days"
             value={<span style={{ color: overallColor }}>{overallLevel}</span>}
             subtitle={statsData ? `${compositeScore}%` : "Calculating…"}
             icon={<ShieldAlert className="size-5" style={{ color: overallColor }} />}
