@@ -2,7 +2,7 @@
 import os
 from datetime import datetime, timezone, timedelta
 
-from app.db.connection import connect_db
+from app.db.connection import connect_db, IS_POSTGRES
 from app.auth.security import (
     hash_password, verify_password,
     new_refresh_token, hash_refresh_token,
@@ -143,6 +143,31 @@ def revoke_all_user_tokens(user_id: int) -> None:
 
 
 # ── Seed ─────────────────────────────────────────────────────────────────────
+def create_user(username: str, password_hash: str, role: str) -> dict:
+    """Create an enabled account. Caller must have already validated the
+    username is free and the password is strong. Returns the new user row."""
+    conn = connect_db()
+    cur = conn.cursor()
+    if IS_POSTGRES:
+        cur.execute(
+            "INSERT INTO users (username, password_hash, role, disabled, created_at)"
+            " VALUES (%s, %s, %s, 0, %s) RETURNING id",
+            (username, password_hash, role, _now_str()),
+        )
+        uid = cur.fetchone()[0]
+    else:
+        cur.execute(
+            "INSERT INTO users (username, password_hash, role, disabled, created_at)"
+            " VALUES (%s, %s, %s, 0, %s)",
+            (username, password_hash, role, _now_str()),
+        )
+        uid = cur.lastrowid
+    conn.commit()
+    conn.close()
+    return {"id": uid, "username": username, "role": role,
+            "disabled": False, "active_sessions": 0}
+
+
 def seed_users() -> None:
     """Insert the initial accounts once, if the users table is empty. Passwords
     match the previous hardcoded set so the cutover doesn't lock anyone out;

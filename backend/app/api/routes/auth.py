@@ -4,7 +4,7 @@ from pydantic import BaseModel
 from app.db.users import (
     authenticate, get_user_by_id, get_user_by_username, list_users,
     issue_refresh_token, validate_refresh_token, revoke_refresh_token,
-    revoke_all_user_tokens, set_user_disabled, update_password,
+    revoke_all_user_tokens, set_user_disabled, update_password, create_user,
 )
 from app.auth.security import (
     create_access_token, verify_password, hash_password, password_problems,
@@ -26,6 +26,15 @@ class TokenIn(BaseModel):
 class ChangePasswordIn(BaseModel):
     current_password: str
     new_password: str
+
+
+class CreateUserIn(BaseModel):
+    username: str
+    password: str
+    role: str
+
+
+VALID_ROLES = {"Administrator", "Senior Analyst", "Risk Officer"}
 
 
 def _session(user: dict) -> dict:
@@ -88,6 +97,25 @@ def change_password(body: ChangePasswordIn, user: dict = Depends(get_current_use
 @router.get("/users")
 def users(_: dict = Depends(require_admin)):
     return {"users": list_users()}
+
+
+@router.post("/users")
+def add_user(body: CreateUserIn, _: dict = Depends(require_admin)):
+    username = body.username.strip()
+    if not username:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Username is required")
+    if " " in username:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Username cannot contain spaces")
+    if body.role not in VALID_ROLES:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST,
+                            f"Role must be one of: {', '.join(sorted(VALID_ROLES))}")
+    if get_user_by_username(username):
+        raise HTTPException(status.HTTP_409_CONFLICT, "That username is already taken")
+    problems = password_problems(body.password, username)
+    if problems:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Password must " + ", ".join(problems))
+    new_user = create_user(username, hash_password(body.password), body.role)
+    return {"ok": True, "user": new_user}
 
 
 @router.post("/users/{user_id}/revoke")

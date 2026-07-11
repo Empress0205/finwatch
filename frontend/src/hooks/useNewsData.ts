@@ -164,6 +164,15 @@ export function useUsers(enabled = true) {
   });
 }
 
+export function useCreateUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ username, password, role }: { username: string; password: string; role: string }) =>
+      api.createUser(username, password, role),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["users"] }),
+  });
+}
+
 export function useRevokeUser() {
   const qc = useQueryClient();
   return useMutation({

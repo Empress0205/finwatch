@@ -3,13 +3,13 @@ import { AppLayout, Card, CardHeader } from "@/components/finwatch/AppLayout";
 import { useState } from "react";
 import {
   useFeeds, useToggleFeed, useSourceScorecard, useAddFeed, useDeleteFeed,
-  useUsers, useRevokeUser, useRestoreUser, useChangePassword,
+  useUsers, useRevokeUser, useRestoreUser, useChangePassword, useCreateUser,
 } from "@/hooks/useNewsData";
 import { type FeedConfig, type SourceScore, type AuthUserRow, relativeTime } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import {
   Rss, Wifi, WifiOff, Loader2, ShieldCheck, ShieldX, Check, X, KeyRound,
-  ChevronRight, Trash2, Plus,
+  ChevronRight, Trash2, Plus, Eye, EyeOff, UserPlus,
 } from "lucide-react";
 
 export const Route = createFileRoute("/settings")({
@@ -380,11 +380,129 @@ function UserRow({ u, selfUsername }: { u: AuthUserRow; selfUsername: string }) 
   );
 }
 
+const NEW_USER_ROLES = ["Senior Analyst", "Risk Officer", "Administrator"] as const;
+
+function AddUserForm() {
+  const create = useCreateUser();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [role, setRole] = useState<string>("Senior Analyst");
+  const [showPw, setShowPw] = useState(false);
+  const [created, setCreated] = useState<string | null>(null);
+
+  const checks = passwordChecks(password, username);
+  const pwOk = checks.every((c) => c.ok);
+  const canSubmit = username.trim().length > 0 && pwOk && !create.isPending;
+
+  const inputCls =
+    "w-full px-3.5 py-2 bg-muted border border-border rounded-xl text-foreground text-sm outline-none focus:border-primary/70 transition-colors";
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!canSubmit) return;
+    create.mutate(
+      { username: username.trim(), password, role },
+      {
+        onSuccess: (res) => {
+          setCreated(res.user.username);
+          setUsername(""); setPassword(""); setRole("Senior Analyst"); setShowPw(false);
+        },
+      },
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader title="Add a User" subtitle="CREATE A NEW ACCOUNT — SET A USERNAME, PASSWORD AND ROLE" />
+      <form onSubmit={submit} className="px-5 py-4 space-y-3">
+        <div className="grid sm:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-[10px] font-mono uppercase tracking-widest text-muted-foreground mb-1">Username</label>
+            <input
+              value={username}
+              onChange={(e) => { setUsername(e.target.value); setCreated(null); }}
+              placeholder="e.g. a.mwakili"
+              autoComplete="off"
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="block text-[10px] font-mono uppercase tracking-widest text-muted-foreground mb-1">Password</label>
+            <div className="relative">
+              <input
+                type={showPw ? "text" : "password"}
+                value={password}
+                onChange={(e) => { setPassword(e.target.value); setCreated(null); }}
+                placeholder="Strong password"
+                autoComplete="new-password"
+                className={inputCls + " pr-9"}
+              />
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={() => setShowPw((v) => !v)}
+                aria-label={showPw ? "Hide password" : "Show password"}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                {showPw ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+              </button>
+            </div>
+          </div>
+          <div>
+            <label className="block text-[10px] font-mono uppercase tracking-widest text-muted-foreground mb-1">Role</label>
+            <select value={role} onChange={(e) => setRole(e.target.value)} className={inputCls}>
+              {NEW_USER_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+            </select>
+          </div>
+        </div>
+
+        {password.length > 0 && (
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 pt-0.5">
+            {checks.map((c) => (
+              <li key={c.label} className="flex items-center gap-1.5 text-[11px]" style={{ color: c.ok ? "#22c55e" : "var(--color-muted-foreground)" }}>
+                {c.ok ? <Check className="size-3" /> : <X className="size-3" />} {c.label}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {role === "Administrator" && (
+          <div className="flex items-center gap-1.5 text-[11px] text-amber-500">
+            <ShieldCheck className="size-3.5" /> Administrators can manage users, feeds and all settings — grant with care.
+          </div>
+        )}
+
+        {create.isError && (
+          <div className="text-[11px] text-[#ef4444] font-medium">
+            {create.error instanceof Error ? create.error.message : "Could not create the user"}
+          </div>
+        )}
+        {created && (
+          <div className="flex items-center gap-1.5 text-[11px] text-[#22c55e] font-medium">
+            <Check className="size-3.5" /> Created “{created}”. Share the username and password securely — they can change it in Settings.
+          </div>
+        )}
+
+        <button
+          type="submit"
+          disabled={!canSubmit}
+          className="inline-flex items-center gap-1.5 px-4 py-2 text-[11px] font-bold uppercase tracking-wider rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+        >
+          {create.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <UserPlus className="size-3.5" />}
+          Create User
+        </button>
+      </form>
+    </Card>
+  );
+}
+
 function UserManagementPanel({ selfUsername }: { selfUsername: string }) {
   const { data, isLoading, isError } = useUsers();
   const users = data?.users ?? [];
   return (
-    <Card>
+    <div className="space-y-4">
+      <AddUserForm />
+      <Card>
       <CardHeader title="User Access" subtitle="ADMINISTRATOR ONLY · GRANT OR REVOKE ANALYST ACCESS" />
       {isLoading && (
         <div className="px-5 py-6 flex items-center gap-2 text-muted-foreground">
@@ -409,7 +527,8 @@ function UserManagementPanel({ selfUsername }: { selfUsername: string }) {
           </p>
         </div>
       )}
-    </Card>
+      </Card>
+    </div>
   );
 }
 

@@ -393,6 +393,20 @@ export const api = {
   // ── Admin: user access management ──────────────────────────────────────────
   getUsers: () => get<{ users: AuthUserRow[] }>("/auth/users"),
 
+  createUser: async (username: string, password: string, role: string) => {
+    const r = await authFetch(`${API_BASE}/auth/users`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password, role }),
+    });
+    if (!r.ok) {
+      let detail = "Could not create the user.";
+      try { const j = await r.json(); if (j?.detail) detail = j.detail; } catch { /* ignore */ }
+      throw new Error(detail);
+    }
+    return r.json() as Promise<{ ok: boolean; user: AuthUserRow }>;
+  },
+
   revokeUser: (id: number) =>
     authFetch(`${API_BASE}/auth/users/${id}/revoke`, { method: "POST" }).then((r) => {
       if (!r.ok) throw new Error(`revoke user ${id} failed`);
