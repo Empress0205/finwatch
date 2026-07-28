@@ -1,0 +1,47 @@
+name: Reanalyse Backlog (classifier re-scoring)
+
+# Re-scores existing articles through the current prompt + risk policy to fix
+# rows classified before the economic-substance gate existed. Runs inside the
+# processor container, where the LLM key is available. ALWAYS run once with
+# dry_run=true first, review the log, then run with dry_run=false to apply.
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (preview only — writes nothing)"
+        type: boolean
+        default: true
+      only_alerts:
+        description: "Only current critical/high alerts"
+        type: boolean
+        default: true
+      days:
+        description: "Lookback window (days)"
+        type: string
+        default: "30"
+      limit:
+        description: "Max articles to process"
+        type: string
+        default: "500"
+
+jobs:
+  reanalyse:
+    name: Re-score backlog in processor container
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run reanalyse_backlog.py inside finwatch-processor
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: 92.5.113.120
+          username: ubuntu
+          key: ${{ secrets.ORACLE_SSH_KEY }}
+          command_timeout: 60m
+          script: |
+            set -e
+            docker exec \
+              -e DRY_RUN=${{ inputs.dry_run }} \
+              -e ONLY_ALERTS=${{ inputs.only_alerts }} \
+              -e DAYS=${{ inputs.days }} \
+              -e LIMIT=${{ inputs.limit }} \
+              finwatch-processor python /app/backend/reanalyse_backlog.py
