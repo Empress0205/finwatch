@@ -117,6 +117,56 @@ def update_article_summary(article_id, summary, severity_level=None,
     conn.close()
 
 
+def get_articles_for_reanalysis(days=30, limit=500, only_alerts=False):
+    """Candidate rows for backlog re-scoring: real-summary articles published
+    within `days`. `only_alerts` restricts to the current critical/high queue
+    (the fastest way to clean what analysts actually see). Newest first, capped
+    at `limit` so a run is always bounded."""
+    cutoff = (datetime.utcnow() - timedelta(days=days)).strftime("%Y-%m-%d")
+    conn = connect_db()
+    cursor = conn.cursor()
+    where = ("summary IS NOT NULL AND summary != '' "
+             "AND published_time IS NOT NULL AND published_time >= %s")
+    params = [cutoff]
+    if only_alerts:
+        where += " AND severity_level IN ('critical', 'high')"
+    cursor.execute(f"""
+        SELECT id, title, summary, severity_level, risk_category,
+               tanzania_relevance, africa_relevance
+        FROM articles
+        WHERE {where}
+        ORDER BY published_time DESC
+        LIMIT %s
+    """, params + [limit])
+    cols = ["id", "title", "summary", "severity_level", "risk_category",
+            "tanzania_relevance", "africa_relevance"]
+    rows = [dict(zip(cols, r)) for r in cursor.fetchall()]
+    conn.close()
+    return rows
+
+
+def update_article_classification(article_id, severity_level, risk_category,
+                                  tanzania_relevance, africa_relevance,
+                                  sentiment, confidence_score):
+    """Overwrite only the risk LABELS from a re-analysis — the summary text and
+    other AI fields are deliberately left as they were."""
+    conn = connect_db()
+    cursor = conn.cursor()
+    cursor.execute("""
+        UPDATE articles
+        SET severity_level     = COALESCE(%s, severity_level),
+            risk_category      = COALESCE(%s, risk_category),
+            tanzania_relevance = COALESCE(%s, tanzania_relevance),
+            africa_relevance   = COALESCE(%s, africa_relevance),
+            sentiment          = COALESCE(%s, sentiment),
+            confidence_score   = COALESCE(%s, confidence_score)
+        WHERE id = %s
+    """, (severity_level, risk_category, tanzania_relevance, africa_relevance,
+          sentiment, confidence_score, article_id))
+    conn.commit()
+    conn.close()
+
+
 def get_articles(limit=50):
     """Simple fetch for CLI utilities."""
     conn = connect_db()
