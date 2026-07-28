@@ -1,6 +1,25 @@
+_ECONOMIC_TERMS = [
+    "economy", "economic", "gdp", "inflation", "cpi", "price", "prices",
+    "bank", "banking", "npl", "credit", "loan", "lending", "liquidity",
+    "exchange rate", "forex", "fx", "currency", "shilling", "tzs", "dollar",
+    "monetary", "interest rate", "fiscal", "budget", "debt", "bond",
+    "trade", "export", "import", "tariff", "current account", "balance of payment",
+    "investment", "investor", "market", "stock", "shares", "revenue", "tax",
+    "oil", "fuel", "gas", "energy", "gold", "commodity", "mining", "remittance",
+    "imf", "world bank", "afdb", "central bank", "reserves",
+    "jobs", "employment", "unemployment", "wage", "salary", "pension",
+    "manufacturing", "factory", "industry", "output", "recession", "subsidy",
+    "housing", "cost of living", "growth", "productivity",
+]
+
+
 def classify_by_keywords(title: str, content: str) -> dict:
     """Rule-based classifier — fallback when both LLMs are unavailable."""
     text = (title + " " + content).lower()
+
+    # Economic-substance gate: without any economic vocabulary this is not a
+    # financial risk, whatever severity words appear (policy forces it to info).
+    is_economic = any(w in text for w in _ECONOMIC_TERMS)
 
     if any(w in text for w in ["exchange rate", "forex", "fx", "dollar", "usd",
                                 "tzs", "shilling", "currency", "depreciation",
@@ -21,9 +40,12 @@ def classify_by_keywords(title: str, content: str) -> dict:
     else:
         category = "Macro"
 
+    # The keyword fallback is a crude last resort, so it is never allowed to
+    # raise the top "critical" alarm on its own — the strongest it may assert is
+    # "high", and the risk policy tempers that further by sentiment/confidence.
     if any(w in text for w in ["crisis", "collapse", "emergency", "critical",
                                  "severe", "crash", "default", "contagion"]):
-        severity = "critical"
+        severity = "high"
     elif any(w in text for w in ["warning", "risk", "concern", "threat", "pressure",
                                    "surge", "spike", "escalate", "worsen"]):
         severity = "high"
@@ -118,6 +140,7 @@ def classify_by_keywords(title: str, content: str) -> dict:
         confidence = 30
 
     return {
+        "is_economic":          is_economic,
         "summary":              (content[:400].rsplit(" ", 1)[0].strip() + "…" if len(content) > 400 else content.strip()) if content else title,
         "key_insights":         [],
         "economic_impact":      "",

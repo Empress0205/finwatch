@@ -11,6 +11,7 @@ PLACEHOLDER_CHANNEL = "e.g. Oil Price → Import Costs → CPI → Consumer Spen
 _ANALYSIS_PROMPT_TEMPLATE = """Analyze the following article and return ONLY a valid JSON object — no markdown, no explanation, no text before or after.
 
 {{
+  "is_economic": true,
   "summary": "%s",
   "key_insights": ["insight 1", "insight 2", "insight 3"],
   "economic_impact": "One paragraph on economic impact for Tanzania/East Africa",
@@ -24,6 +25,17 @@ _ANALYSIS_PROMPT_TEMPLATE = """Analyze the following article and return ONLY a v
   "transmission_channel": "%s",
   "sentiment": "positive|neutral|negative"
 }}
+
+ECONOMIC SUBSTANCE — decide this FIRST, and set "is_economic" accordingly.
+"is_economic" is true ONLY when the article's core subject is the economy, financial
+system, markets, trade, currency, banking, prices/inflation, public finances, debt,
+investment, commodities-as-economic-news, or monetary policy. It is false when the core
+subject is health/disease, sports, crime, accidents, natural disasters, weather,
+security/conflict, politics without economic policy, culture, entertainment,
+human-interest, or general infrastructure — EVEN IF the article mentions a country, a
+money figure, or the word "risk". When "is_economic" is false, set severity_level to
+"info" and keep tanzania_relevance and africa_relevance low (0-29). Never invent an
+economic angle the article itself does not make.
 
 SCOPE — this is a FINANCIAL AND ECONOMIC risk assessment, not a general news summary.
 Being about Tanzania or Africa is NOT by itself enough for high relevance or severity — the
@@ -66,7 +78,10 @@ SENTIMENT — pick ONE:
 TANZANIA RELEVANCE (0-100) — degree of relevance to Tanzania's ECONOMY/FINANCIAL SYSTEM specifically:
 - 90-100: Directly about Tanzania's economy/finances, or explicitly mentions TZS/BoT/inflation/trade/banking in a Tanzania context
 - 60-89: About East Africa's economy or Tanzania's direct trading partners' economies
-- 30-59: Emerging-market economic news that affects Tanzania indirectly
+- 30-59: Emerging-market economic news that affects Tanzania indirectly — this INCLUDES
+  news centred on another single country's domestic economy (e.g. South Africa, Nigeria,
+  Egypt, Kenya, Zimbabwe, Ghana) with no direct Tanzania linkage; score those on
+  africa_relevance, NOT here
 - 0-29: Global economic news with very indirect Tanzania exposure, OR any Tanzania-related
   article with no financial/economic substance (e.g. sports, entertainment, road-safety tech,
   healthcare delivery, general infrastructure, culture)

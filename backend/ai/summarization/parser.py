@@ -14,6 +14,7 @@ def parse_llm_json(raw: str) -> dict:
 
     result = json.loads(raw)
 
+    result.setdefault("is_economic",          True)
     result.setdefault("summary",              "")
     result.setdefault("key_insights",         [])
     result.setdefault("economic_impact",      "")
@@ -26,6 +27,13 @@ def parse_llm_json(raw: str) -> dict:
     result.setdefault("africa_relevance",     20)
     result.setdefault("transmission_channel", "")
     result.setdefault("sentiment",            "neutral")
+
+    if not isinstance(result["is_economic"], bool):
+        v = result["is_economic"]
+        if isinstance(v, str):
+            result["is_economic"] = v.strip().lower() not in ("false", "no", "0", "")
+        else:
+            result["is_economic"] = bool(v)
 
     if not isinstance(result["summary"], str):
         result["summary"] = str(result["summary"]) if result["summary"] else ""

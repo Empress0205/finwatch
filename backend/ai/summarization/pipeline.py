@@ -11,6 +11,7 @@ from ai.summarization.prompts import ANALYSIS_PROMPT
 from ai.summarization.groq_client import call_groq
 from ai.summarization.gemini_client import call_gemini
 from ai.summarization.ollama_client import call_ollama
+from ai.summarization.policy import apply_risk_policy
 from ai.classification.classifier import classify_by_keywords
 from collectors.websites.extractor import resolve_google_news_link, extract_article_text
 from app.db.articles import get_unsummarized_articles, get_fallback_classified_articles, update_article_summary
@@ -60,6 +61,14 @@ def _non_article_result(title: str) -> dict:
     }
 
 
+def _finalize(result: dict, *, extraction_failed: bool, used_fallback: bool) -> dict:
+    """Tag provenance and run the deterministic risk policy — the single choke
+    point every classification result passes through before it is returned."""
+    result["extraction_failed"] = extraction_failed
+    result["used_fallback_classifier"] = used_fallback
+    return apply_risk_policy(result)
+
+
 def summarize_article(article_text: str, title: str = "") -> dict | None:
     """
     Groq → Gemini → Ollama → keyword classifier fallback chain.
@@ -76,47 +85,35 @@ def summarize_article(article_text: str, title: str = "") -> dict | None:
     """
     if _is_boilerplate_title(title):
         print("  Boilerplate/non-article title — skipping classification")
-        result = _non_article_result(title)
-        result["extraction_failed"] = False
-        result["used_fallback_classifier"] = False
-        return result
+        return _finalize(_non_article_result(title),
+                         extraction_failed=False, used_fallback=False)
 
     if not _is_real_content(article_text):
         print("  No real content — using keyword classifier")
         # Don't hand the garbage/failed-fetch text to the classifier — it would
         # just get truncated into the summary. Title-only fallback instead.
-        result = classify_by_keywords(title, "")
-        result["extraction_failed"] = True
-        result["used_fallback_classifier"] = False
-        return result
+        return _finalize(classify_by_keywords(title, ""),
+                         extraction_failed=True, used_fallback=False)
 
     prompt = ANALYSIS_PROMPT.format(article_text=article_text[:4000])
 
     result = call_groq(prompt)
     if result:
-        result["extraction_failed"] = False
-        result["used_fallback_classifier"] = False
-        return result
+        return _finalize(result, extraction_failed=False, used_fallback=False)
 
     print("  Groq failed — trying Gemini...")
     result = call_gemini(prompt)
     if result:
-        result["extraction_failed"] = False
-        result["used_fallback_classifier"] = False
-        return result
+        return _finalize(result, extraction_failed=False, used_fallback=False)
 
     print("  Falling back to Ollama...")
     result = call_ollama(prompt)
     if result:
-        result["extraction_failed"] = False
-        result["used_fallback_classifier"] = False
-        return result
+        return _finalize(result, extraction_failed=False, used_fallback=False)
 
     print("  All AI services failed — using keyword classifier")
-    result = classify_by_keywords(title, article_text)
-    result["extraction_failed"] = False
-    result["used_fallback_classifier"] = True
-    return result
+    return _finalize(classify_by_keywords(title, article_text),
+                     extraction_failed=False, used_fallback=True)
 
 
 def process_articles():
