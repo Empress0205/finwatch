@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as ValidationRouteImport } from './routes/validation'
 import { Route as TanzaniaRouteImport } from './routes/tanzania'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as SentimentRouteImport } from './routes/sentiment'
 import { Route as RiskRouteImport } from './routes/risk'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as PredictiveRouteImport } from './routes/predictive'
@@ -33,6 +34,11 @@ const TanzaniaRoute = TanzaniaRouteImport.update({
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SentimentRoute = SentimentRouteImport.update({
+  id: '/sentiment',
+  path: '/sentiment',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RiskRoute = RiskRouteImport.update({
@@ -79,6 +85,7 @@ export interface FileRoutesByFullPath {
   '/predictive': typeof PredictiveRoute
   '/reports': typeof ReportsRoute
   '/risk': typeof RiskRoute
+  '/sentiment': typeof SentimentRoute
   '/settings': typeof SettingsRoute
   '/tanzania': typeof TanzaniaRoute
   '/validation': typeof ValidationRoute
@@ -91,6 +98,7 @@ export interface FileRoutesByTo {
   '/predictive': typeof PredictiveRoute
   '/reports': typeof ReportsRoute
   '/risk': typeof RiskRoute
+  '/sentiment': typeof SentimentRoute
   '/settings': typeof SettingsRoute
   '/tanzania': typeof TanzaniaRoute
   '/validation': typeof ValidationRoute
@@ -104,6 +112,7 @@ export interface FileRoutesById {
   '/predictive': typeof PredictiveRoute
   '/reports': typeof ReportsRoute
   '/risk': typeof RiskRoute
+  '/sentiment': typeof SentimentRoute
   '/settings': typeof SettingsRoute
   '/tanzania': typeof TanzaniaRoute
   '/validation': typeof ValidationRoute
@@ -118,6 +127,7 @@ export interface FileRouteTypes {
     | '/predictive'
     | '/reports'
     | '/risk'
+    | '/sentiment'
     | '/settings'
     | '/tanzania'
     | '/validation'
@@ -130,6 +140,7 @@ export interface FileRouteTypes {
     | '/predictive'
     | '/reports'
     | '/risk'
+    | '/sentiment'
     | '/settings'
     | '/tanzania'
     | '/validation'
@@ -142,6 +153,7 @@ export interface FileRouteTypes {
     | '/predictive'
     | '/reports'
     | '/risk'
+    | '/sentiment'
     | '/settings'
     | '/tanzania'
     | '/validation'
@@ -155,6 +167,7 @@ export interface RootRouteChildren {
   PredictiveRoute: typeof PredictiveRoute
   ReportsRoute: typeof ReportsRoute
   RiskRoute: typeof RiskRoute
+  SentimentRoute: typeof SentimentRoute
   SettingsRoute: typeof SettingsRoute
   TanzaniaRoute: typeof TanzaniaRoute
   ValidationRoute: typeof ValidationRoute
@@ -181,6 +194,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sentiment': {
+      id: '/sentiment'
+      path: '/sentiment'
+      fullPath: '/sentiment'
+      preLoaderRoute: typeof SentimentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/risk': {
@@ -243,6 +263,7 @@ const rootRouteChildren: RootRouteChildren = {
   PredictiveRoute: PredictiveRoute,
   ReportsRoute: ReportsRoute,
   RiskRoute: RiskRoute,
+  SentimentRoute: SentimentRoute,
   SettingsRoute: SettingsRoute,
   TanzaniaRoute: TanzaniaRoute,
   ValidationRoute: ValidationRoute,

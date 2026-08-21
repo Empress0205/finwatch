@@ -1,7 +1,7 @@
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import {
   LayoutDashboard, Newspaper, ShieldAlert, Bell, FileText,
-  CheckSquare, TrendingUp, MapPin, Settings, Moon, Sun,
+  CheckSquare, TrendingUp, MapPin, Settings, Moon, Sun, Gauge,
   Search, LogOut, X, Menu, AlertTriangle,
 } from "lucide-react";
 import React from "react";
@@ -20,6 +20,7 @@ const nav = [
   { to: "/news", label: "News Intelligence", icon: Newspaper },
   { to: "/tanzania", label: "Tanzania Insights", icon: MapPin },
   { to: "/risk", label: "Risk Analysis", icon: ShieldAlert },
+  { to: "/sentiment", label: "Sentiment Analysis", icon: Gauge },
   { to: "/alerts", label: "Alerts", icon: Bell },
   { to: "/validation", label: "Validation Panel", icon: CheckSquare },
   { to: "/reports", label: "Reports", icon: FileText },
