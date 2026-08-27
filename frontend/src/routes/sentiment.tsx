@@ -26,8 +26,8 @@ import {
   ReferenceLine,
 } from "recharts";
 import { useChartTheme } from "@/components/finwatch/ChartCard";
-import { useArticles } from "@/hooks/useNewsData";
-import { relativeTime, type ApiArticle } from "@/lib/api";
+import { useSentimentSummary, useSentimentDrivers } from "@/hooks/useNewsData";
+import { relativeTime, type SentimentDriver, type SentimentTally } from "@/lib/api";
 
 export const Route = createFileRoute("/sentiment")({
   component: SentimentPage,
@@ -84,11 +84,10 @@ interface Tally { pos: number; neu: number; neg: number; total: number }
 
 const emptyTally = (): Tally => ({ pos: 0, neu: 0, neg: 0, total: 0 });
 
-function add(t: Tally, s: string | undefined) {
-  if (s === "positive") t.pos++;
-  else if (s === "negative") t.neg++;
-  else t.neu++;
-  t.total++;
+/** The API speaks in raw counts; this page thinks in tallies. */
+function toTally(c?: SentimentTally): Tally {
+  if (!c) return emptyTally();
+  return { pos: c.positive, neu: c.neutral, neg: c.negative, total: c.n };
 }
 
 /** Net balance, −100…+100. Null when the sample is too thin to report. */
@@ -109,27 +108,9 @@ function opinionated(t: Tally): number | null {
   return Math.round(((t.pos + t.neg) / t.total) * 100);
 }
 
-function parseDate(s: string): Date {
-  return new Date((s || "").replace(" ", "T"));
-}
-
-/** Monday of the week containing `s`, as YYYY-MM-DD. */
-function weekStart(s: string): string {
-  const d = parseDate(s);
-  if (isNaN(d.getTime())) return "";
-  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
 function weekLabel(iso: string): string {
   const d = new Date(iso + "T00:00:00");
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-}
-
-function daysAgoStr(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  return d.toISOString().slice(0, 10);
 }
 
 /** Diverging colour for a net score; transparent when unreportable. */
@@ -148,8 +129,6 @@ function readingPhrase(v: number): { word: string; color: string } {
   return { word: "clearly negative", color: NEG };
 }
 
-const truthy = (v: unknown) => v === true || v === 1;
-
 interface WeekPoint {
   week: string; label: string; n: number;
   pos: number; neu: number; neg: number;
@@ -164,178 +143,119 @@ function SentimentPage() {
   const [excludeFallback, setExcludeFallback] = useState(true);
 
   const days = PERIODS.find((p) => p.key === period)!.days;
+  const query = {
+    days,
+    scope,
+    exclude_fallback: excludeFallback ? "true" : "false",
+  } as const;
 
-  const { data, isLoading, isError } = useArticles({
-    fields: "compact",
-    limit: 5000,
-    published_after: daysAgoStr(days),
-  });
-
-  /* ── working set: scope + quality filters applied once ── */
-  const rows: ApiArticle[] = useMemo(() => {
-    const all = data?.articles ?? [];
-    return all.filter((a) => {
-      if (excludeFallback && truthy(a.used_fallback_classifier)) return false;
-      if (scope === "tz") return (a.tanzania_relevance ?? 0) >= 60;
-      if (scope === "africa") return (a.africa_relevance ?? 0) >= 50;
-      return true;
-    });
-  }, [data, scope, excludeFallback]);
+  const { data, isLoading, isError } = useSentimentSummary(query);
+  const { data: driverData } = useSentimentDrivers({ ...query, days: 30, limit: 6 });
 
   /* ── weekly series ── */
-  const weekly: WeekPoint[] = useMemo(() => {
-    const map = new Map<string, Tally>();
-    for (const a of rows) {
-      const w = weekStart(a.published_time);
-      if (!w) continue;
-      if (!map.has(w)) map.set(w, emptyTally());
-      add(map.get(w)!, a.sentiment);
-    }
-    return [...map.entries()]
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([week, t]) => ({
-        week,
-        label: weekLabel(week),
-        n: t.total,
-        pos: t.pos,
-        neu: t.neu,
-        neg: t.neg,
-        net: net(t),
-        shareNeg: shareNeg(t),
-        opinionated: opinionated(t),
-      }));
-  }, [rows]);
+  const weekly: WeekPoint[] = useMemo(
+    () =>
+      (data?.weekly ?? []).map((w) => {
+        const t = toTally(w);
+        return {
+          week: w.week,
+          label: weekLabel(w.week),
+          n: t.total,
+          pos: t.pos,
+          neu: t.neu,
+          neg: t.neg,
+          net: net(t),
+          shareNeg: shareNeg(t),
+          opinionated: opinionated(t),
+        };
+      }),
+    [data]
+  );
 
   /* ── headline reading: last 30 days vs the 30 before ── */
   const headline = useMemo(() => {
-    const cut30 = daysAgoStr(30);
-    const cut60 = daysAgoStr(60);
-    const cur = emptyTally();
-    const prev = emptyTally();
-    for (const a of rows) {
-      const d = (a.published_time || "").slice(0, 10);
-      if (d >= cut30) add(cur, a.sentiment);
-      else if (d >= cut60) add(prev, a.sentiment);
-    }
+    const cur = toTally(data?.headline.current);
+    const prev = toTally(data?.headline.previous);
     return { cur, curNet: net(cur), prevNet: net(prev) };
-  }, [rows]);
+  }, [data]);
 
-  /* ── sector × week grid ── */
+  /* ── sector x week grid, over the most recent 10 reportable weeks ── */
   const sectorGrid = useMemo(() => {
-    const weeks = weekly.slice(-10).map((w) => w.week);
-    const weekSet = new Set(weeks);
-    const bySector = new Map<string, Map<string, Tally>>();
-    for (const a of rows) {
-      const w = weekStart(a.published_time);
-      if (!weekSet.has(w)) continue;
-      const cat = a.risk_category || "Macro";
-      if (!bySector.has(cat)) bySector.set(cat, new Map());
-      const row = bySector.get(cat)!;
-      if (!row.has(w)) row.set(w, emptyTally());
-      add(row.get(w)!, a.sentiment);
-    }
-    const cats = RISK_CATEGORIES.filter((c) => bySector.has(c));
-    return {
-      weeks,
-      rows: cats.map((cat) => {
-        const row = bySector.get(cat)!;
-        const overall = emptyTally();
-        row.forEach((t) => {
-          overall.pos += t.pos;
-          overall.neu += t.neu;
-          overall.neg += t.neg;
-          overall.total += t.total;
-        });
+    const weeks = (data?.weekly ?? []).slice(-10).map((w) => w.week);
+    const order = new Map(RISK_CATEGORIES.map((c, i) => [c as string, i]));
+    const rows = (data?.sectors ?? [])
+      .slice()
+      .sort((a, b) => (order.get(a.category) ?? 99) - (order.get(b.category) ?? 99))
+      .map((s) => {
+        const byWeek = new Map(s.weeks.map((w) => [w.week, toTally(w)]));
+        const overall = toTally(s.total);
         return {
-          cat,
+          cat: s.category,
           overall: net(overall),
           n: overall.total,
           cells: weeks.map((w) => {
-            const t = row.get(w) ?? emptyTally();
+            const t = byWeek.get(w) ?? emptyTally();
             return { week: w, n: t.total, net: net(t) };
           }),
         };
-      }),
-    };
-  }, [rows, weekly]);
+      });
+    return { weeks, rows };
+  }, [data]);
 
   /* ── by source ── */
   const bySource = useMemo(() => {
-    const map = new Map<string, Tally>();
-    for (const a of rows) {
-      const s = a.source || "Unknown";
-      if (!map.has(s)) map.set(s, emptyTally());
-      add(map.get(s)!, a.sentiment);
-    }
-    return [...map.entries()]
-      .map(([source, t]) => ({
-        source,
+    const inScope = data?.quality.in_scope ?? 0;
+    return (data?.sources ?? []).map((s) => {
+      const t = toTally(s);
+      return {
+        source: s.source,
         n: t.total,
         net: net(t),
         shareNeg: shareNeg(t),
-        share: rows.length ? (t.total / rows.length) * 100 : 0,
-      }))
-      .sort((a, b) => b.n - a.n);
-  }, [rows]);
+        share: inScope ? (t.total / inScope) * 100 : 0,
+      };
+    });
+  }, [data]);
 
-  const topSourceShare = bySource[0]?.share ?? 0;
-
-  /* ── geography split (over the unscoped set) ── */
-  const geography = useMemo(() => {
-    const all = (data?.articles ?? []).filter(
-      (a) => !excludeFallback || !truthy(a.used_fallback_classifier)
-    );
-    const buckets: Record<string, Tally> = {
-      Tanzania: emptyTally(),
-      "Rest of Africa": emptyTally(),
-      Global: emptyTally(),
-    };
-    for (const a of all) {
-      const tz = a.tanzania_relevance ?? 0;
-      const af = a.africa_relevance ?? 0;
-      if (tz >= 60) add(buckets.Tanzania, a.sentiment);
-      else if (af >= 50) add(buckets["Rest of Africa"], a.sentiment);
-      else add(buckets.Global, a.sentiment);
-    }
-    return Object.entries(buckets).map(([name, t]) => ({
-      name,
-      n: t.total,
-      net: net(t) ?? 0,
-      reportable: t.total >= MIN_SAMPLE,
-    }));
-  }, [data, excludeFallback]);
+  /* ── geography (server computes this without the scope filter) ── */
+  const geography = useMemo(
+    () =>
+      (data?.geography ?? []).map((g) => {
+        const t = toTally(g);
+        return {
+          name: g.bucket,
+          n: t.total,
+          net: net(t) ?? 0,
+          reportable: t.total >= MIN_SAMPLE,
+        };
+      }),
+    [data]
+  );
 
   /* ── what moved it ── */
-  const drivers = useMemo(() => {
-    const cut = daysAgoStr(30);
-    const recent = rows.filter((a) => (a.published_time || "").slice(0, 10) >= cut);
-    const weight = (a: ApiArticle) =>
-      (a.tanzania_relevance ?? 0) +
-      (a.severity_level === "critical" ? 60 : a.severity_level === "high" ? 40 : 0);
-    return {
-      neg: recent.filter((a) => a.sentiment === "negative").sort((a, b) => weight(b) - weight(a)).slice(0, 6),
-      pos: recent.filter((a) => a.sentiment === "positive").sort((a, b) => weight(b) - weight(a)).slice(0, 6),
-    };
-  }, [rows]);
+  const drivers = useMemo(
+    () => ({ neg: driverData?.negative ?? [], pos: driverData?.positive ?? [] }),
+    [driverData]
+  );
 
   /* ── data quality ── */
   const quality = useMemo(() => {
-    const all = data?.articles ?? [];
-    const headlineOnly = rows.filter((a) => truthy(a.extraction_failed)).length;
-    const fallback = all.filter((a) => truthy(a.used_fallback_classifier)).length;
+    const q = data?.quality;
+    const inScope = q?.in_scope ?? 0;
+    const windowTotal = q?.window_total ?? 0;
+    const headlineOnly = q?.headline_only ?? 0;
+    const fallback = q?.fallback_total ?? 0;
     return {
-      inScope: rows.length,
-      collected: all.length,
+      inScope,
+      windowTotal,
       headlineOnly,
-      headlineOnlyPct: rows.length ? Math.round((headlineOnly / rows.length) * 100) : 0,
+      headlineOnlyPct: inScope ? Math.round((headlineOnly / inScope) * 100) : 0,
       fallback,
-      fallbackPct: all.length ? Math.round((fallback / all.length) * 100) : 0,
-      sources: bySource.length,
-      topSourceShare: Math.round(topSourceShare),
-      truncated: (data?.total ?? 0) > all.length,
-      total: data?.total ?? 0,
+      fallbackPct: windowTotal ? Math.round((fallback / windowTotal) * 100) : 0,
+      sources: q?.distinct_sources ?? 0,
+      topSourceShare: Math.round(bySource[0]?.share ?? 0),
     };
-  }, [data, rows, bySource, topSourceShare]);
+  }, [data, bySource]);
 
   function exportCsv() {
     const meta = [
@@ -373,8 +293,8 @@ function SentimentPage() {
         excludeFallback={excludeFallback}
         setExcludeFallback={setExcludeFallback}
         onExport={exportCsv}
-        n={rows.length}
-        totalCollected={data?.articles?.length ?? 0}
+        n={quality.inScope}
+        windowTotal={quality.windowTotal}
       />
 
       {isLoading ? (
@@ -416,12 +336,12 @@ function SentimentPage() {
    ───────────────────────────────────────────────────────────── */
 function Controls({
   period, setPeriod, scope, setScope, excludeFallback, setExcludeFallback,
-  onExport, n, totalCollected,
+  onExport, n, windowTotal,
 }: {
   period: PeriodKey; setPeriod: (p: PeriodKey) => void;
   scope: ScopeKey; setScope: (s: ScopeKey) => void;
   excludeFallback: boolean; setExcludeFallback: (v: boolean) => void;
-  onExport: () => void; n: number; totalCollected: number;
+  onExport: () => void; n: number; windowTotal: number;
 }) {
   return (
     <Card className="mb-4">
@@ -483,7 +403,7 @@ function Controls({
 
         <div className="ml-auto flex items-center gap-3">
           <span className="text-[10px] font-mono text-muted-foreground tabular-nums">
-            n = {n.toLocaleString()} of {totalCollected.toLocaleString()} loaded
+            n = {n.toLocaleString()} of {windowTotal.toLocaleString()} in window
           </span>
           <button
             onClick={onExport}
@@ -807,7 +727,7 @@ function SectorHeatmap({
 /* ─────────────────────────────────────────────────────────────
    4) What moved it
    ───────────────────────────────────────────────────────────── */
-function DriversPanel({ drivers }: { drivers: { neg: ApiArticle[]; pos: ApiArticle[] } }) {
+function DriversPanel({ drivers }: { drivers: { neg: SentimentDriver[]; pos: SentimentDriver[] } }) {
   const [side, setSide] = useState<"neg" | "pos">("neg");
   const list = side === "neg" ? drivers.neg : drivers.pos;
 
@@ -1094,16 +1014,16 @@ function QualityPanel({
   quality,
 }: {
   quality: {
-    inScope: number; collected: number; headlineOnly: number; headlineOnlyPct: number;
+    inScope: number; headlineOnly: number; headlineOnlyPct: number;
     fallback: number; fallbackPct: number; sources: number; topSourceShare: number;
-    truncated: boolean; total: number;
+    windowTotal: number;
   };
 }) {
   const tiles = [
     {
       label: "Articles in scope",
       value: quality.inScope.toLocaleString(),
-      note: `of ${quality.collected.toLocaleString()} loaded`,
+      note: `of ${quality.windowTotal.toLocaleString()} in window`,
     },
     {
       label: "Headline only",
@@ -1113,7 +1033,7 @@ function QualityPanel({
     {
       label: "Keyword-classified",
       value: `${quality.fallbackPct}%`,
-      note: `${quality.fallback.toLocaleString()} without an AI read`,
+      note: `${quality.fallback.toLocaleString()} of the window`,
     },
     {
       label: "Distinct sources",
@@ -1168,16 +1088,16 @@ function QualityPanel({
             </div>
           )}
 
-          {quality.truncated && (
-            <div className="flex items-start gap-2 px-3 py-2 bg-muted/40 border border-border rounded-lg">
-              <Info className="size-3.5 text-muted-foreground shrink-0 mt-0.5" />
-              <span className="text-[11px] text-muted-foreground leading-relaxed">
-                <span className="font-bold text-foreground">Sample is truncated.</span>{" "}
-                {quality.total.toLocaleString()} articles match this window but the page loads the
-                5,000 most recent. A server-side aggregation endpoint removes this cap.
-              </span>
-            </div>
-          )}
+          <div className="flex items-start gap-2 px-3 py-2 bg-muted/40 border border-border rounded-lg">
+            <Info className="size-3.5 text-muted-foreground shrink-0 mt-0.5" />
+            <span className="text-[11px] text-muted-foreground leading-relaxed">
+              <span className="font-bold text-foreground">Whole window counted.</span>{" "}
+              {quality.inScope.toLocaleString()} articles in scope, filtered from the{" "}
+              {quality.windowTotal.toLocaleString()} the date range matches. Counting happens in the
+              database, so nothing is sampled or truncated — every figure above covers the full
+              period the window control names.
+            </span>
+          </div>
 
           <div className="flex items-start gap-2 px-3 py-2 bg-muted/40 border border-border rounded-lg">
             <AlertTriangle className="size-3.5 text-[#ef4444] shrink-0 mt-0.5" />

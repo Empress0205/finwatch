@@ -250,6 +250,63 @@ export interface ArticleStats {
   daily_counts: { date: string; count: number }[];
 }
 
+/* ── Sentiment aggregates ──────────────────────────────────────
+   The API returns RAW COUNTS only. Net balance, shares and the
+   minimum-sample rule are applied on the client, so the methodology
+   stays in one visible place (see routes/sentiment.tsx).
+   ───────────────────────────────────────────────────────────── */
+
+export interface SentimentTally {
+  positive: number;
+  neutral: number;
+  negative: number;
+  n: number;
+}
+
+export type SentimentWeek = SentimentTally & { week: string };
+
+export interface SentimentSummary {
+  window: { days: number; since: string; scope: string; exclude_fallback: boolean };
+  headline: { current: SentimentTally; previous: SentimentTally };
+  weekly: SentimentWeek[];
+  sectors: Array<{ category: string; total: SentimentTally; weeks: SentimentWeek[] }>;
+  sources: Array<SentimentTally & { source: string }>;
+  geography: Array<SentimentTally & { bucket: string }>;
+  quality: {
+    in_scope: number;
+    distinct_sources: number;
+    headline_only: number;
+    window_total: number;
+    fallback_total: number;
+  };
+}
+
+export interface SentimentDriver {
+  id: number;
+  title: string;
+  link: string;
+  source: string;
+  published_time: string;
+  risk_category: string;
+  severity_level: string;
+  tanzania_relevance: number;
+}
+
+export interface SentimentDrivers {
+  days: number;
+  scope: string;
+  negative: SentimentDriver[];
+  positive: SentimentDriver[];
+}
+
+export interface SentimentParams {
+  days?: number;
+  scope?: "tz" | "africa" | "all";
+  // sent as "true"/"false" — FastAPI parses either into a bool
+  exclude_fallback?: string;
+  limit?: number;
+}
+
 async function get<T>(path: string, params?: Record<string, string | number>): Promise<T> {
   const url = new URL(`${API_BASE}${path}`);
   if (params) {
@@ -277,6 +334,12 @@ export const api = {
 
   getArticleStats: (params?: ArticleStatsParams) =>
     get<ArticleStats>("/articles/stats", params as Record<string, string | number>),
+
+  getSentimentSummary: (params?: SentimentParams) =>
+    get<SentimentSummary>("/sentiment/summary", params as Record<string, string | number>),
+
+  getSentimentDrivers: (params?: SentimentParams) =>
+    get<SentimentDrivers>("/sentiment/drivers", params as Record<string, string | number>),
 
   getAlerts: (limit = 20, offset = 0, search = "", reviewed?: number, severity?: string, dateFrom?: string) =>
     get<AlertsResponse>("/alerts", {

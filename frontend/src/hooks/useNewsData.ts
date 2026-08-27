@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
-import { api, type ArticlesParams, type ArticleStatsParams, type ReportScope, type ReportPeriodType, type FeedConfig } from "@/lib/api";
+import { api, type ArticlesParams, type SentimentParams, type ArticleStatsParams, type ReportScope, type ReportPeriodType, type FeedConfig } from "@/lib/api";
 
 export function useArticles(params?: ArticlesParams) {
   return useQuery({
@@ -47,6 +47,26 @@ export function useAlertsCounts() {
     queryFn: () => api.getAlertsCounts(),
     staleTime: 30_000,
     retry: 1,
+  });
+}
+
+export function useSentimentSummary(params?: SentimentParams) {
+  return useQuery({
+    queryKey: ["sentiment-summary", params],
+    queryFn: () => api.getSentimentSummary(params),
+    staleTime: 60_000,
+    retry: 1,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useSentimentDrivers(params?: SentimentParams) {
+  return useQuery({
+    queryKey: ["sentiment-drivers", params],
+    queryFn: () => api.getSentimentDrivers(params),
+    staleTime: 60_000,
+    retry: 1,
+    placeholderData: keepPreviousData,
   });
 }
 

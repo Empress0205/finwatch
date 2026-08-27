@@ -3,7 +3,7 @@ import os
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import articles, alerts, dashboard, risk, news, reports, health, feeds, auth, admin
+from app.api.routes import articles, alerts, dashboard, risk, news, reports, health, feeds, auth, admin, sentiment
 from app.api.deps import get_current_user
 from app.db.feeds import init_feeds
 from app.db.users import seed_users
@@ -41,6 +41,7 @@ app.include_router(articles.router, dependencies=protected)
 app.include_router(alerts.router, dependencies=protected)
 app.include_router(dashboard.router, dependencies=protected)
 app.include_router(risk.router, dependencies=protected)
+app.include_router(sentiment.router, dependencies=protected)
 app.include_router(news.router, dependencies=protected)
 app.include_router(reports.router)
 app.include_router(feeds.router, dependencies=protected)
