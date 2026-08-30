@@ -33,7 +33,7 @@ jobs:
       - name: Run reanalyse_backlog.py inside finwatch-processor
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: 92.5.113.120
+          host: 92.5.21.116
           username: ubuntu
           key: ${{ secrets.ORACLE_SSH_KEY }}
           command_timeout: 60m
