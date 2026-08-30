@@ -72,7 +72,7 @@ jobs:
       - name: Copy deployment files to server
         uses: appleboy/scp-action@v0.1.7
         with:
-          host: 92.5.113.120
+          host: 92.5.21.116
           username: ubuntu
           key: ${{ secrets.ORACLE_SSH_KEY }}
           source: "docker-compose.prod.yml,nginx/nginx.conf,nginx/init-ssl.sh"
@@ -82,7 +82,7 @@ jobs:
       - name: Pull images & restart containers
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: 92.5.113.120
+          host: 92.5.21.116
           username: ubuntu
           key: ${{ secrets.ORACLE_SSH_KEY }}
           script: |
