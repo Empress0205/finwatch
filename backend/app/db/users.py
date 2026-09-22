@@ -169,23 +169,31 @@ def create_user(username: str, password_hash: str, role: str) -> dict:
 
 
 def seed_users() -> None:
-    """Insert the initial accounts once, if the users table is empty. Passwords
-    match the previous hardcoded set so the cutover doesn't lock anyone out;
-    the admin password can be overridden via the ADMIN_PASSWORD env var."""
+    """Insert the initial admin account on first startup if the users table is empty.
+    Requires INITIAL_ADMIN_USERNAME and INITIAL_ADMIN_PASSWORD env vars to be set."""
     conn = connect_db()
     cur = conn.cursor()
     cur.execute("SELECT COUNT(*) FROM users")
     if cur.fetchone()[0] == 0:
-        seed = [
-            ("a.hassan", "BoT@2026!", "Senior Analyst"),
-            ("j.mwangi", "BoT@2026!", "Risk Officer"),
-            ("admin", os.environ.get("ADMIN_PASSWORD", "admin1234"), "Administrator"),
-        ]
-        for username, pw, role in seed:
-            cur.execute(
-                "INSERT INTO users (username, password_hash, role, disabled, created_at)"
-                " VALUES (%s, %s, %s, 0, %s)",
-                (username, hash_password(pw), role, _now_str()),
+        username = os.environ.get("INITIAL_ADMIN_USERNAME", "").strip()
+        password = os.environ.get("INITIAL_ADMIN_PASSWORD", "").strip()
+
+        if not username or not password:
+            print(
+                "ERROR: Database is empty but INITIAL_ADMIN_USERNAME and/or "
+                "INITIAL_ADMIN_PASSWORD are not set. Please set them before starting.\n"
+                "Example:\n"
+                "  export INITIAL_ADMIN_USERNAME=admin\n"
+                "  export INITIAL_ADMIN_PASSWORD=YourSecurePassword123!\n"
             )
+            conn.close()
+            return
+
+        cur.execute(
+            "INSERT INTO users (username, password_hash, role, disabled, created_at)"
+            " VALUES (%s, %s, %s, 0, %s)",
+            (username, hash_password(password), "Administrator", _now_str()),
+        )
         conn.commit()
+        print(f"Created initial admin user: {username}")
     conn.close()

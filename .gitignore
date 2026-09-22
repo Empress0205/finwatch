@@ -1,5 +1,47 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# Environment variables & secrets — NEVER commit
+# ═══════════════════════════════════════════════════════════════════════════
+.env
+.env.local
+.env.*.local
+backend/.env
+frontend/.env
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Frontend (Node/Vite)
+# ═══════════════════════════════════════════════════════════════════════════
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/.output/
+frontend/.vinxi/
+frontend/.tanstack/**
+frontend/.nitro/
+frontend/pnpm-lock.yaml
+frontend/yarn.lock
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Backend (Python)
+# ═══════════════════════════════════════════════════════════════════════════
+backend/.venv/
+backend/venv/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/**/*.pyc
+backend/**/*.pyo
+backend/*.egg-info/
+backend/.pytest_cache/
+backend/.coverage
+backend/htmlcov/
+backend/news.db
+backend/news_ingestion/
+backend/generated_reports/
+backend/logs/
+
+# ═══════════════════════════════════════════════════════════════════════════
 # Logs
-logs
+# ═══════════════════════════════════════════════════════════════════════════
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -7,42 +49,60 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-.output
-.vinxi
-.tanstack/**
-.nitro
-*.local
-
-# Wrangler / Cloudflare
-.wrangler/
-.dev.vars
-
-# Environment / secrets
-.env
-backend/.env
-
-# Python
-__pycache__/
-*.pyc
-*.pyo
-*.egg-info/
-.venv/
-venv/
-
-# SQLite database (runtime data)
-*.db
-*.sqlite3
-
-# Editor directories and files
+# ═══════════════════════════════════════════════════════════════════════════
+# IDE & Editor
+# ═══════════════════════════════════════════════════════════════════════════
 .vscode/*
 !.vscode/extensions.json
-.idea
-.DS_Store
+.idea/
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+*.swp
+*.swo
+*~
+
+# ═══════════════════════════════════════════════════════════════════════════
+# OS
+# ═══════════════════════════════════════════════════════════════════════════
+.DS_Store
+Thumbs.db
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Build artifacts
+# ═══════════════════════════════════════════════════════════════════════════
+dist/
+dist-ssr/
+build/
+*.o
+*.so
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Wrangler / Cloudflare Workers
+# ═══════════════════════════════════════════════════════════════════════════
+.wrangler/
+.dev.vars
+
+# ═══════════════════════════════════════════════════════════════════════════
+# SSL certificates (managed separately on deployment servers)
+# ═══════════════════════════════════════════════════════════════════════════
+nginx/certbot/conf/live/
+nginx/certbot/www/
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Database backups (keep locally, not in repo)
+# ═══════════════════════════════════════════════════════════════════════════
+*.sql
+*.sql.gz
+*.dump
+backup_*.sql
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Docker volumes (only on deployment servers)
+# ═══════════════════════════════════════════════════════════════════════════
+pg_data/
+reports_data/
+logs_data/
+ollama_data/

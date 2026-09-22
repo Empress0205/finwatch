@@ -1,3 +1,11 @@
+# ⚠️  BEFORE DEPLOYING:
+# 1. Copy this file from docker-compose.prod.yml
+# 2. Update nginx/nginx.conf with your domain name (replace finwatch.tlms.live)
+# 3. Set all required env vars in .env (see .env.example for details)
+# 4. See DEPLOYMENT.md for complete step-by-step instructions
+#
+# To start: docker compose -f docker-compose.prod.yml up -d
+
 services:
 
   # ── PostgreSQL Database ───────────────────────────────────────────────────────
